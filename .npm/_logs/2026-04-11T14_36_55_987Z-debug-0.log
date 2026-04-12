@@ -1,0 +1,17 @@
+0 verbose cli /opt/homebrew/Cellar/node/25.9.0_1/bin/node /opt/homebrew/lib/node_modules/npm/bin/npm-cli.js
+1 info using npm@11.12.1
+2 info using node@v25.9.0
+3 silly config load:file:/opt/homebrew/lib/node_modules/npm/npmrc
+4 silly config load:file:/Users/teja/Documents/projects/personal/vibecoded/FitnessTrackerWithPolarH10/.npmrc
+5 silly config load:file:/opt/homebrew/etc/npmrc
+6 verbose title npm exec expo start --web --port 8089
+7 verbose argv "exec" "--" "expo" "start" "--web" "--port" "8089"
+8 verbose logfile logs-max:10 dir:/Users/teja/Documents/projects/personal/vibecoded/FitnessTrackerWithPolarH10/.npm/_logs/2026-04-11T14_36_55_987Z-
+9 verbose logfile /Users/teja/Documents/projects/personal/vibecoded/FitnessTrackerWithPolarH10/.npm/_logs/2026-04-11T14_36_55_987Z-debug-0.log
+10 silly logfile done cleaning log files
+11 verbose cwd /Users/teja/Documents/projects/personal/vibecoded/FitnessTrackerWithPolarH10
+12 verbose os Darwin 25.4.0
+13 verbose node v25.9.0
+14 verbose npm  v11.12.1
+15 verbose exit 0
+16 info ok

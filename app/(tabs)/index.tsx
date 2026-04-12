@@ -1,0 +1,302 @@
+import React from 'react';
+import { View, Text, StyleSheet, ScrollView, Dimensions, Pressable } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LineChart } from 'react-native-chart-kit';
+import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
+import { useWorkoutStore } from '@/stores/workoutStore';
+import { useExerciseStore } from '@/stores/exerciseStore';
+
+const screenWidth = Dimensions.get('window').width;
+
+function formatDuration(seconds: number) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+export default function HomeScreen() {
+  const { history, personalRecords } = useWorkoutStore();
+  const { getExerciseById } = useExerciseStore();
+
+  // Calculate overall stats
+  const totalWorkouts = history.length;
+  const totalDuration = history.reduce((acc, wk) => acc + (wk.duration || 0), 0);
+  const totalPRs = personalRecords.length;
+
+  const totalVolume = history.reduce((acc, wk) => {
+    const wkVolume = wk.exercises.reduce((exAcc, ex) => {
+      const exVol = ex.sets.reduce((setAcc, set) => setAcc + ((set.weight || 0) * (set.reps || 0)), 0);
+      return exAcc + exVol;
+    }, 0);
+    return acc + wkVolume;
+  }, 0);
+
+  // Prepare chart data (Last 6 workouts Volume)
+  const recentWorkouts = [...history]
+    .sort((a, b) => a.startedAt - b.startedAt) // chronological
+    .slice(-6); // last 6
+
+  let chartLabels = [''];
+  let chartData = [0];
+
+  if (recentWorkouts.length > 0) {
+    chartLabels = recentWorkouts.map(wk => {
+      const date = new Date(wk.startedAt);
+      return `${date.getMonth() + 1}/${date.getDate()}`;
+    });
+    
+    chartData = recentWorkouts.map(wk => {
+      return wk.exercises.reduce((exAcc, ex) => {
+        return exAcc + ex.sets.reduce((setAcc, set) => setAcc + ((set.weight || 0) * (set.reps || 0)), 0);
+      }, 0);
+    });
+  }
+
+  const chartConfig = {
+    backgroundGradientFrom: colors.backgroundSecondary,
+    backgroundGradientTo: colors.backgroundSecondary,
+    color: (opacity = 1) => `rgba(139, 195, 74, ${opacity})`, // colors.primary
+    labelColor: (opacity = 1) => `rgba(163, 172, 161, ${opacity})`, // colors.textTertiary
+    strokeWidth: 2,
+    barPercentage: 0.5,
+    useShadowColorFromDataset: false,
+    propsForDots: {
+      r: "4",
+      strokeWidth: "2",
+      stroke: colors.primary,
+    },
+    decimalPlaces: 0,
+  };
+
+  // Recent PRs
+  const recentPRs = [...personalRecords]
+    .sort((a, b) => b.date - a.date)
+    .slice(0, 3);
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text style={styles.greeting}>Good evening</Text>
+          <Text style={styles.title}>Dashboard</Text>
+        </View>
+
+        <Pressable style={styles.quickAction} onPress={() => router.push('/workout')}>
+          <Text style={styles.quickActionTitle}>Ready to train?</Text>
+          <Text style={styles.quickActionSubtitle}>
+            Start a new workout now
+          </Text>
+        </Pressable>
+
+        <Text style={styles.sectionTitle}>All Time Stats</Text>
+        <View style={styles.statsGrid}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{totalWorkouts}</Text>
+            <Text style={styles.statLabel}>Workouts</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{totalVolume}</Text>
+            <Text style={styles.statLabel}>Volume (kg)</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{formatDuration(totalDuration)}</Text>
+            <Text style={styles.statLabel}>Duration</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{totalPRs}</Text>
+            <Text style={styles.statLabel}>PRs</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Volume Tracking (Last 6)</Text>
+        {recentWorkouts.length > 0 ? (
+          <View style={styles.chartContainer}>
+            <LineChart
+              data={{
+                labels: chartLabels,
+                datasets: [
+                  {
+                    data: chartData,
+                  },
+                ],
+              }}
+              width={screenWidth - spacing.lg * 2}
+              height={220}
+              chartConfig={chartConfig}
+              bezier
+              style={{
+                borderRadius: borderRadius.xl,
+              }}
+            />
+          </View>
+        ) : (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No data yet</Text>
+            <Text style={styles.emptyStateSubtext}>Complete workouts to see your volume chart</Text>
+          </View>
+        )}
+
+        {recentPRs.length > 0 && (
+          <>
+            <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>Recent PRs 🏆</Text>
+            <View style={styles.prList}>
+              {recentPRs.map(pr => {
+                const ex = getExerciseById(pr.exerciseId);
+                const isWeight = pr.type === 'maxWeight';
+                const label = isWeight ? 'Max Weight' : pr.type === 'maxReps' ? 'Max Reps' : 'Max Time';
+                const val = isWeight ? `${pr.value}kg` : pr.type === 'maxReps' ? `${pr.value} reps` : `${pr.value}s`;
+                return (
+                  <View key={pr.id} style={styles.prCard}>
+                    <View style={styles.prIcon}>
+                      <Ionicons name="trophy" size={20} color={colors.background} />
+                    </View>
+                    <View style={styles.prInfo}>
+                      <Text style={styles.prExerciseName}>{ex?.name || 'Unknown'}</Text>
+                      <Text style={styles.prLabel}>{label}</Text>
+                    </View>
+                    <Text style={styles.prValue}>{val}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing['5xl'],
+  },
+  header: {
+    marginBottom: spacing['3xl'],
+  },
+  greeting: {
+    ...textStyles.bodySmall,
+    marginBottom: spacing.xs,
+  },
+  title: {
+    ...textStyles.h1,
+  },
+  quickAction: {
+    backgroundColor: colors.primary,
+    borderRadius: borderRadius.xl,
+    padding: spacing['2xl'],
+    marginBottom: spacing['3xl'],
+  },
+  quickActionTitle: {
+    ...textStyles.h4,
+    color: colors.textInverse,
+    marginBottom: spacing.xs,
+  },
+  quickActionSubtitle: {
+    ...textStyles.bodySmall,
+    color: colors.backgroundSecondary,
+  },
+  sectionTitle: {
+    ...textStyles.h4,
+    marginBottom: spacing.lg,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginBottom: spacing['3xl'],
+  },
+  statCard: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statValue: {
+    ...textStyles.dataMedium,
+    color: colors.primary,
+    marginBottom: spacing.xs,
+  },
+  statLabel: {
+    ...textStyles.labelSmall,
+    color: colors.textTertiary,
+  },
+  chartContainer: {
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  emptyState: {
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.xl,
+    padding: spacing['4xl'],
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  emptyStateText: {
+    ...textStyles.h4,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
+  emptyStateSubtext: {
+    ...textStyles.bodySmall,
+    textAlign: 'center',
+    color: colors.textTertiary,
+  },
+  prList: {
+    gap: spacing.sm,
+  },
+  prCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.backgroundSecondary,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  prIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  prInfo: {
+    flex: 1,
+  },
+  prExerciseName: {
+    ...textStyles.body,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  prLabel: {
+    ...textStyles.bodySmall,
+    color: colors.textTertiary,
+  },
+  prValue: {
+    ...textStyles.h4,
+    color: colors.primary,
+  },
+});

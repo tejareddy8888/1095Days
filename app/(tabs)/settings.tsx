@@ -1,0 +1,320 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useBLEStore } from '@/stores/bleStore';
+import { WeightUnit, DistanceUnit } from '@/types';
+import BleScannerModal from '@/components/ble/BleScannerModal';
+
+interface SettingsRowProps {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value?: string;
+  showChevron?: boolean;
+  onPress?: () => void;
+  color?: string;
+}
+
+function SettingsRow({ icon, label, value, showChevron = true, onPress, color = colors.primary }: SettingsRowProps) {
+  return (
+    <Pressable style={styles.row} onPress={onPress}>
+      <View style={styles.rowLeft}>
+        <View style={[styles.iconContainer, { backgroundColor: color + '20' }]}>
+          <Ionicons name={icon} size={20} color={color} />
+        </View>
+        <Text style={styles.rowLabel}>{label}</Text>
+      </View>
+      <View style={styles.rowRight}>
+        {value && <Text style={styles.rowValue}>{value}</Text>}
+        {showChevron && (
+          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+export default function SettingsScreen() {
+  const { userProfile, updateProfile } = useSettingsStore();
+  const { connectedDevice, status, batteryLevel, disconnect } = useBLEStore();
+  const [showScanner, setShowScanner] = useState(false);
+
+  const handleUpdateRestTimer = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Default Rest Timer',
+        'Enter rest time in seconds',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Save', 
+            onPress: (val) => {
+              const num = parseInt(val || '0');
+              if (num > 0) updateProfile({ restTimerDefault: num });
+            }
+          },
+        ],
+        'plain-text',
+        userProfile.restTimerDefault.toString(),
+        'number-pad'
+      );
+    } else {
+      const val = prompt('Enter rest time in seconds', userProfile.restTimerDefault.toString());
+      if (val) {
+        const num = parseInt(val);
+        if (num > 0) updateProfile({ restTimerDefault: num });
+      }
+    }
+  };
+
+  const handleUpdateWeight = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Current Weight',
+        `Enter your weight in ${userProfile.weightUnit}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save', onPress: (val) => {
+            const num = parseFloat(val || '0');
+            if (num > 0) updateProfile({ weight: num });
+          }},
+        ],
+        'plain-text',
+        userProfile.weight?.toString() || '',
+        'decimal-pad'
+      );
+    } else {
+      const val = prompt(`Enter weight in ${userProfile.weightUnit}`, userProfile.weight?.toString() || '');
+      if (val) {
+        const num = parseFloat(val);
+        if (num > 0) updateProfile({ weight: num });
+      }
+    }
+  };
+
+  const handleUpdateAge = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Age',
+        'Enter your age',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save', onPress: (val) => {
+            const num = parseInt(val || '0');
+            if (num > 0) updateProfile({ age: num });
+          }},
+        ],
+        'plain-text',
+        userProfile.age?.toString() || '',
+        'number-pad'
+      );
+    } else {
+      const val = prompt('Enter age', userProfile.age?.toString() || '');
+      if (val) {
+        const num = parseInt(val);
+        if (num > 0) updateProfile({ age: num });
+      }
+    }
+  };
+
+  const handleUpdateGender = () => {
+    Alert.alert('Gender', 'Select your gender for calorie estimation', [
+      { text: 'Male', onPress: () => updateProfile({ gender: 'male' }) },
+      { text: 'Female', onPress: () => updateProfile({ gender: 'female' }) },
+      { text: 'Other', onPress: () => updateProfile({ gender: 'other' }) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const toggleWeightUnit = () => {
+    const nextUnit: WeightUnit = userProfile.weightUnit === 'kg' ? 'lbs' : 'kg';
+    updateProfile({ weightUnit: nextUnit });
+  };
+
+  const toggleDistanceUnit = () => {
+    const nextUnit: DistanceUnit = userProfile.distanceUnit === 'km' ? 'mi' : 'km';
+    updateProfile({ distanceUnit: nextUnit });
+  };
+
+  const handleBlePress = () => {
+    if (connectedDevice) {
+      Alert.alert(
+        'Polar H10 Connected',
+        `Device: ${connectedDevice.name}\nBattery: ${batteryLevel}%`,
+        [
+          { text: 'Close', style: 'cancel' },
+          { text: 'Disconnect', style: 'destructive', onPress: () => disconnect() },
+        ]
+      );
+    } else {
+      setShowScanner(true);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>Settings</Text>
+
+        {/* Profile Section */}
+        <Text style={styles.sectionLabel}>Personal Profile</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="person-outline" 
+            label="Gender" 
+            value={userProfile.gender ? userProfile.gender.charAt(0).toUpperCase() + userProfile.gender.slice(1) : 'Not set'} 
+            onPress={handleUpdateGender}
+          />
+          <SettingsRow 
+            icon="calendar-outline" 
+            label="Age" 
+            value={userProfile.age ? `${userProfile.age}` : 'Not set'} 
+            onPress={handleUpdateAge}
+          />
+          <SettingsRow 
+            icon="scale-outline" 
+            label="Weight" 
+            value={userProfile.weight ? `${userProfile.weight} ${userProfile.weightUnit}` : 'Not set'} 
+            onPress={handleUpdateWeight}
+          />
+        </View>
+
+        {/* Units Section */}
+        <Text style={styles.sectionLabel}>Units</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="options-outline" 
+            label="Weight Unit" 
+            value={userProfile.weightUnit.toUpperCase()} 
+            onPress={toggleWeightUnit}
+          />
+          <SettingsRow 
+            icon="navigate-outline" 
+            label="Distance Unit" 
+            value={userProfile.distanceUnit.toUpperCase()} 
+            onPress={toggleDistanceUnit}
+          />
+        </View>
+
+        {/* Workout Section */}
+        <Text style={styles.sectionLabel}>Workout Defaults</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="timer-outline" 
+            label="Rest Timer" 
+            value={`${userProfile.restTimerDefault}s`} 
+            onPress={handleUpdateRestTimer}
+          />
+          <SettingsRow 
+            icon="barbell-outline" 
+            label="Bar Weight" 
+            value={`${userProfile.barWeight} ${userProfile.weightUnit}`} 
+            onPress={() => {
+              if (Platform.OS === 'ios') {
+                Alert.prompt('Bar Weight', 'Enter default bar weight', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Save', onPress: (v) => updateProfile({ barWeight: parseFloat(v || '0') }) }
+                ], 'plain-text', userProfile.barWeight.toString());
+              } else {
+                const v = prompt('Bar Weight', userProfile.barWeight.toString());
+                if (v) updateProfile({ barWeight: parseFloat(v) });
+              }
+            }}
+          />
+        </View>
+
+        {/* Polar H10 Section */}
+        <Text style={styles.sectionLabel}>Hardware</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="bluetooth-outline" 
+            label="Connect Polar H10" 
+            value={connectedDevice ? 'Connected' : 'Disconnected'} 
+            color={connectedDevice ? colors.primary : colors.textTertiary}
+            onPress={handleBlePress}
+          />
+        </View>
+
+        {/* About */}
+        <Text style={styles.sectionLabel}>About</Text>
+        <View style={styles.section}>
+          <SettingsRow icon="information-circle-outline" label="Version" value="1.0.0" showChevron={false} />
+        </View>
+      </ScrollView>
+
+      <BleScannerModal visible={showScanner} onClose={() => setShowScanner(false)} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing['5xl'],
+  },
+  title: {
+    ...textStyles.h1,
+    marginBottom: spacing['3xl'],
+  },
+  sectionLabel: {
+    ...textStyles.label,
+    marginBottom: spacing.md,
+    marginTop: spacing.lg,
+  },
+  section: {
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.xl,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  rowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  iconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: borderRadius.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  rowLabel: {
+    ...textStyles.body,
+  },
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rowValue: {
+    ...textStyles.bodySmall,
+    color: colors.textTertiary,
+    fontWeight: '600',
+  },
+});
