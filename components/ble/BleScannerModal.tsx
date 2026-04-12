@@ -28,7 +28,8 @@ export default function BleScannerModal({ visible, onClose }: BleScannerModalPro
     connectToDevice, 
     status,
     connectedDevice,
-    error
+    error,
+    bluetoothState
   } = useBLEStore();
 
   useEffect(() => {
@@ -53,7 +54,10 @@ export default function BleScannerModal({ visible, onClose }: BleScannerModalPro
       <View style={styles.overlay}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title}>Connect Polar H10</Text>
+            <View>
+              <Text style={styles.title}>Connect Polar H10</Text>
+              <Text style={styles.subtitle}>Status: {bluetoothState}</Text>
+            </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={colors.textPrimary} />
             </Pressable>
@@ -144,6 +148,10 @@ const styles = StyleSheet.create({
   title: {
     ...textStyles.h2,
     color: colors.textPrimary,
+  },
+  subtitle: {
+    ...textStyles.labelSmall,
+    color: colors.textTertiary,
   },
   closeBtn: {
     padding: spacing.xs,

@@ -4,11 +4,14 @@ import type { Device, BleError, Characteristic } from '@sfourdrinier/react-nativ
 
 let BleManager: any = null;
 let State: any = null;
+let LogLevel: any = null;
+
 if (Platform.OS !== 'web') {
   try {
     const bleplx = require('@sfourdrinier/react-native-ble-plx');
     BleManager = bleplx.BleManager;
     State = bleplx.State;
+    LogLevel = bleplx.LogLevel;
   } catch (e) {
     console.warn('react-native-ble-plx is not available');
   }
@@ -30,6 +33,7 @@ interface BLEState {
   batteryLevel: number;
   status: 'disconnected' | 'scanning' | 'connecting' | 'connected';
   error: string | null;
+  bluetoothState: string;
 
   // Actions
   initialize: () => void;
@@ -48,6 +52,7 @@ export const useBLEStore = create<BLEState>((set, get) => ({
   batteryLevel: 0,
   status: 'disconnected',
   error: null,
+  bluetoothState: 'Unknown',
 
   initialize: () => {
     if (get().manager) return;
@@ -58,16 +63,18 @@ export const useBLEStore = create<BLEState>((set, get) => ({
     
     try {
       const manager = new BleManager();
+      if (LogLevel) {
+        manager.setLogLevel(LogLevel.Verbose);
+      }
       set({ manager });
 
       // Monitor Bluetooth State
-      const subscription = manager.onStateChange((state: any) => {
-        if (State && state === State.PoweredOn) {
-          subscription.remove();
-        }
+      manager.onStateChange((state: any) => {
+        console.log('Bluetooth state change:', state);
+        set({ bluetoothState: state });
       }, true);
     } catch (error) {
-      console.warn('Failed to initialize BleManager. You might be running in Expo Go or Web without custom native modules.', error);
+      console.warn('Failed to initialize BleManager.', error);
     }
   },
 
@@ -86,26 +93,42 @@ export const useBLEStore = create<BLEState>((set, get) => ({
       }
     }
 
+    // Check state before scanning
+    const state = await manager.state();
+    if (state !== 'PoweredOn') {
+      set({ error: `Bluetooth is not ready (State: ${state}). Please ensure Bluetooth is enabled.` });
+      return;
+    }
+
     set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
 
-    manager.startDeviceScan([HR_SERVICE_UUID], null, (error, device) => {
+    // Scanning with null filter for discovery debugging
+    manager.startDeviceScan(null, null, (error, device) => {
       if (error) {
+        console.error('Scan Error:', error);
         set({ error: error.message, isScanning: false, status: 'disconnected' });
         return;
       }
 
-      if (device && (device.name?.includes('Polar') || device.localName?.includes('Polar'))) {
-        const { discoveredDevices } = get();
-        if (!discoveredDevices.find((d) => d.id === device.id)) {
-          set({ discoveredDevices: [...discoveredDevices, device] });
+      if (device) {
+        const name = device.name || device.localName || 'Unknown Device';
+        const isPolar = name.toLowerCase().includes('polar');
+        const hasHR = device.serviceUUIDs?.includes(HR_SERVICE_UUID.toLowerCase()) || 
+                      device.serviceUUIDs?.includes(HR_SERVICE_UUID.toUpperCase());
+
+        if (isPolar || hasHR) {
+          const { discoveredDevices } = get();
+          if (!discoveredDevices.find((d) => d.id === device.id)) {
+            set({ discoveredDevices: [...discoveredDevices, device] });
+          }
         }
       }
     });
 
-    // Auto-stop scan after 10 seconds
+    // Auto-stop scan after 15 seconds
     setTimeout(() => {
       get().stopScan();
-    }, 10000);
+    }, 15000);
   },
 
   stopScan: () => {

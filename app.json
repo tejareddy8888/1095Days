@@ -10,21 +10,20 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.fitnesstracker.app",
+      "bundleIdentifier": "com.1095Days.app",
       "infoPlist": {
-        "NSBluetoothAlwaysUsageDescription": "This app uses Bluetooth to connect to your Polar H10 heart rate monitor during workouts.",
-        "NSBluetoothPeripheralUsageDescription": "This app uses Bluetooth to connect to your Polar H10 heart rate monitor during workouts.",
         "UIBackgroundModes": [
           "bluetooth-central"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#0A0A0F"
+        "backgroundColor": "#F5F5DC"
       },
-      "package": "com.fitnesstracker.app",
+      "package": "com.1095Days.app",
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
@@ -45,7 +44,6 @@
         {
           "isBackgroundEnabled": true,
           "modes": [
-            "peripheral",
             "central"
           ],
           "bluetoothAlwaysPermission": "This app uses Bluetooth to connect to your Polar H10 heart rate monitor during workouts."
@@ -58,7 +56,7 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0A0A0F"
+      "backgroundColor": "#F5F5DC"
     },
     "extra": {
       "router": {},
