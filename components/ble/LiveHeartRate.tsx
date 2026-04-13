@@ -40,41 +40,51 @@ export default function LiveHeartRate() {
 
   // Calculate HR Zone
   const age = userProfile.age || 30;
-  const maxHR = 220 - age;
-  const percent = (heartRate / maxHR) * 100;
+  const rhr = userProfile.restingHeartRate || 60;
+  const maxHR = userProfile.maxHeartRate || (220 - age);
+  
+  // Intensity calculation using Karvonen formula if RHR is available
+  const hrr = maxHR - rhr;
+  const intensity = hrr > 0 ? (heartRate - rhr) / hrr : (heartRate / maxHR);
+  const percent = intensity * 100;
 
   let zoneColor: string = colors.textTertiary;
   let zoneLabel = '---';
 
   if (heartRate > 0) {
-    if (percent < 60) {
+    if (percent < 50) {
       zoneColor = colors.hrZone1;
-      zoneLabel = 'Zone 1';
-    } else if (percent < 70) {
+      zoneLabel = 'Warmup';
+    } else if (percent < 60) {
       zoneColor = colors.hrZone2;
-      zoneLabel = 'Zone 2';
-    } else if (percent < 80) {
+      zoneLabel = 'Fat Burn';
+    } else if (percent < 70) {
       zoneColor = colors.hrZone3;
-      zoneLabel = 'Zone 3';
-    } else if (percent < 90) {
+      zoneLabel = 'Aerobic';
+    } else if (percent < 80) {
       zoneColor = colors.hrZone4;
-      zoneLabel = 'Zone 4';
+      zoneLabel = 'Anaerobic';
     } else {
       zoneColor = colors.hrZone5;
-      zoneLabel = 'Zone 5';
+      zoneLabel = 'Peak';
     }
   }
 
   return (
     <View style={styles.container}>
       <Animated.View style={animatedStyle}>
-        <Ionicons name="heart" size={20} color={heartRate > 0 ? zoneColor : colors.textTertiary} />
+        <Ionicons name="heart" size={24} color={heartRate > 0 ? zoneColor : colors.textTertiary} />
       </Animated.View>
       <View style={styles.info}>
-        <Text style={[styles.bpmText, { color: zoneColor }]}>
-          {heartRate > 0 ? heartRate : '--'}
-        </Text>
-        <Text style={styles.label}>BPM</Text>
+        <View style={styles.row}>
+          <Text style={[styles.bpmText, { color: zoneColor }]}>
+            {heartRate > 0 ? heartRate : '--'}
+          </Text>
+          <Text style={styles.label}>BPM</Text>
+        </View>
+        {heartRate > 0 && (
+          <Text style={[styles.zoneText, { color: zoneColor }]}>{zoneLabel}</Text>
+        )}
       </View>
     </View>
   );
@@ -84,22 +94,35 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.backgroundSecondary,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   info: {
+    justifyContent: 'center',
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 2,
   },
   bpmText: {
-    ...textStyles.h4,
-    fontSize: 18,
+    ...textStyles.h3,
+    fontSize: 22,
     fontVariant: ['tabular-nums'],
   },
   label: {
     ...textStyles.labelSmall,
     fontSize: 10,
     color: colors.textTertiary,
+  },
+  zoneText: {
+    ...textStyles.labelSmall,
+    fontSize: 9,
+    marginTop: -2,
   },
 });

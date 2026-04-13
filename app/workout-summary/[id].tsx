@@ -113,7 +113,36 @@ export default function WorkoutSummaryScreen() {
                 <Text style={styles.statValue}>{workout.calories}</Text>
               </View>
             ) : null}
-          </View>
+            {workout.trimp ? (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>TRIMP Load</Text>
+                <Text style={styles.statValue}>{workout.trimp}</Text>
+              </View>
+            ) : null}
+            {workout.peakHR ? (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>Peak HR</Text>
+                <Text style={styles.statValue}>{workout.peakHR} bpm</Text>
+              </View>
+            ) : null}
+            {workout.hrvRMSSD ? (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>HRV (RMSSD)</Text>
+                <Text style={styles.statValue}>{workout.hrvRMSSD} ms</Text>
+              </View>
+            ) : null}
+            {workout.peakHR && (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>Est. VO2 Max</Text>
+                <Text style={styles.statValue}>{Math.round(15.3 * (workout.peakHR / 60))}</Text>
+              </View>
+            )}
+            {workout.recoveryHR && workout.peakHR ? (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>HR Recovery</Text>
+                <Text style={styles.statValue}>{workout.peakHR - workout.recoveryHR} bpm drop</Text>
+              </View>
+            ) : null}          </View>
 
           {/* Heart Rate Chart */}
           {hasHRData && hrChartData && (

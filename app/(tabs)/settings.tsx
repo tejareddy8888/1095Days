@@ -120,6 +120,57 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleUpdateRestingHR = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Resting Heart Rate',
+        'Enter your resting heart rate (BPM)',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save', onPress: (val) => {
+            const num = parseInt(val || '0');
+            if (num > 0) updateProfile({ restingHeartRate: num });
+          }},
+        ],
+        'plain-text',
+        userProfile.restingHeartRate?.toString() || '60',
+        'number-pad'
+      );
+    } else {
+      const val = prompt('Enter resting heart rate', userProfile.restingHeartRate?.toString() || '60');
+      if (val) {
+        const num = parseInt(val);
+        if (num > 0) updateProfile({ restingHeartRate: num });
+      }
+    }
+  };
+
+  const handleUpdateMaxHR = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Max Heart Rate',
+        'Enter your max heart rate (leave empty for 220-age)',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save', onPress: (val) => {
+            const num = parseInt(val || '0');
+            if (num > 0) updateProfile({ maxHeartRate: num });
+            else updateProfile({ maxHeartRate: undefined });
+          }},
+        ],
+        'plain-text',
+        userProfile.maxHeartRate?.toString() || '',
+        'number-pad'
+      );
+    } else {
+      const val = prompt('Enter max heart rate', userProfile.maxHeartRate?.toString() || '');
+      if (val) {
+        const num = parseInt(val);
+        if (num > 0) updateProfile({ maxHeartRate: num });
+      }
+    }
+  };
+
   const handleUpdateGender = () => {
     Alert.alert('Gender', 'Select your gender for calorie estimation', [
       { text: 'Male', onPress: () => updateProfile({ gender: 'male' }) },
@@ -177,6 +228,18 @@ export default function SettingsScreen() {
             label="Age" 
             value={userProfile.age ? `${userProfile.age}` : 'Not set'} 
             onPress={handleUpdateAge}
+          />
+          <SettingsRow 
+            icon="heart-outline" 
+            label="Resting HR" 
+            value={userProfile.restingHeartRate ? `${userProfile.restingHeartRate} BPM` : '60 BPM (Default)'} 
+            onPress={handleUpdateRestingHR}
+          />
+          <SettingsRow 
+            icon="pulse-outline" 
+            label="Max HR" 
+            value={userProfile.maxHeartRate ? `${userProfile.maxHeartRate} BPM` : (userProfile.age ? `${220 - userProfile.age} BPM (Auto)` : 'Not set')} 
+            onPress={handleUpdateMaxHR}
           />
           <SettingsRow 
             icon="scale-outline" 

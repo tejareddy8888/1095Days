@@ -259,26 +259,22 @@ export const useWorkoutStore = create<WorkoutStore>()(
         const completedAt = Date.now();
         const durationSeconds = Math.floor((completedAt - activeWorkout.startedAt) / 1000);
 
-        // Calculate Average Heart Rate and Calories
-        let avgHR = 0;
-        let calories = 0;
         const readings = activeWorkout.heartRateReadings || [];
-        
+        let peakHR = 0;
         if (readings.length > 0) {
-          avgHR = readings.reduce((acc, r) => acc + r.hr, 0) / readings.length;
-          
-          const { userProfile } = useSettingsStore.getState();
-          const age = userProfile.age || 30;
-          const weight = userProfile.weight || 70;
-          const gender = userProfile.gender || 'male';
-          const durationMin = durationSeconds / 60;
+          peakHR = Math.max(...readings.map((r) => r.hr));
+        }
 
-          // Keytel formula
-          if (gender === 'male') {
-            calories = ((-55.0969 + (0.6309 * avgHR) + (0.1988 * weight) + (0.2017 * age)) / 4.184) * durationMin;
-          } else {
-            calories = ((-20.4022 + (0.4472 * avgHR) - (0.1263 * weight) + (0.074 * age)) / 4.184) * durationMin;
+        // Calculate HRV (RMSSD) from all RR intervals collected
+        let hrvRMSSD = 0;
+        const allRR = readings.flatMap((r) => r.rrIntervals || []);
+        if (allRR.length > 1) {
+          let sumSquaredDiffs = 0;
+          for (let i = 1; i < allRR.length; i++) {
+            const diff = allRR[i] - allRR[i - 1];
+            sumSquaredDiffs += diff * diff;
           }
+          hrvRMSSD = Math.sqrt(sumSquaredDiffs / (allRR.length - 1));
         }
 
         const finishedWorkout: Workout = {
@@ -286,7 +282,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
           completedAt,
           duration: durationSeconds,
           exercises: cleanedExercises,
-          calories: Math.round(calories),
+          calories: activeWorkout.calories ? Math.round(activeWorkout.calories) : 0,
+          trimp: activeWorkout.trimp ? Math.round(activeWorkout.trimp * 10) / 10 : 0,
+          peakHR,
+          hrvRMSSD: Math.round(hrvRMSSD * 10) / 10,
         };
 
         // Calculate PRs
@@ -352,10 +351,52 @@ export const useWorkoutStore = create<WorkoutStore>()(
         if (!activeWorkout) return;
 
         const readings = activeWorkout.heartRateReadings || [];
+        const newReadings = [...readings, reading];
+        
+        let liveCalories = activeWorkout.calories || 0;
+        let liveTrimp = activeWorkout.trimp || 0;
+
+        if (newReadings.length > 1) {
+          const lastReading = newReadings[newReadings.length - 2];
+          const timeDiffMins = (reading.timestamp - lastReading.timestamp) / 60000;
+          
+          if (timeDiffMins > 0 && timeDiffMins < 5) {
+            const { userProfile } = useSettingsStore.getState();
+            const age = userProfile.age || 30;
+            const weight = userProfile.weight || 70;
+            const gender = userProfile.gender || 'male';
+            const rhr = userProfile.restingHeartRate || 60;
+            const mhr = userProfile.maxHeartRate || (220 - age);
+
+            let calDiff = 0;
+            if (gender === 'male') {
+              calDiff = ((-55.0969 + (0.6309 * reading.hr) + (0.1988 * weight) + (0.2017 * age)) / 4.184) * timeDiffMins;
+            } else {
+              calDiff = ((-20.4022 + (0.4472 * reading.hr) - (0.1263 * weight) + (0.074 * age)) / 4.184) * timeDiffMins;
+            }
+            if (calDiff > 0) liveCalories += calDiff;
+
+            // Intensity calculation using Karvonen formula if RHR is available
+            const hrr = mhr - rhr;
+            const intensity = hrr > 0 ? (reading.hr - rhr) / hrr : (reading.hr / mhr);
+            
+            let zoneWeight = 0;
+            if (intensity >= 0.9) zoneWeight = 5;
+            else if (intensity >= 0.8) zoneWeight = 4;
+            else if (intensity >= 0.7) zoneWeight = 3;
+            else if (intensity >= 0.6) zoneWeight = 2;
+            else if (intensity >= 0.5) zoneWeight = 1;
+            
+            liveTrimp += zoneWeight * timeDiffMins;
+          }
+        }
+
         set({
           activeWorkout: {
             ...activeWorkout,
-            heartRateReadings: [...readings, reading],
+            heartRateReadings: newReadings,
+            calories: liveCalories,
+            trimp: liveTrimp,
           },
         });
       },

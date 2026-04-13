@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -130,7 +131,7 @@ function SetRow({ setInfo, prevSet, workoutExerciseId, isCardio, onUpdate, onRem
 
       {/* Action Buttons */}
       <View style={styles.actionsContainer}>
-        {/* Delete button (only visible if NOT completed or via long press usually, but we'll add a small button here) */}
+        {/* Delete button */}
         {!completed && (
           <Pressable onPress={handleRemove} style={styles.deleteButton}>
             <Ionicons name="trash-outline" size={16} color={colors.error} />
@@ -273,6 +274,7 @@ export default function ActiveWorkoutScreen() {
 
   const [showPicker, setShowPicker] = useState(false);
   const [plateCalc, setPlateCalc] = useState<{ visible: boolean; initialWeight?: number }>({ visible: false });
+  const [recoveryMode, setRecoveryMode] = useState<{ active: boolean; timeLeft: number }>({ active: false, timeLeft: 60 });
   const [, setTick] = useState(0);
 
   // Initialize
@@ -293,30 +295,57 @@ export default function ActiveWorkoutScreen() {
 
   // Live Timer
   useEffect(() => {
-    if (activeWorkout) {
+    if (activeWorkout && !recoveryMode.active) {
       const interval = setInterval(() => {
         setTick((t) => t + 1);
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [activeWorkout]);
+  }, [activeWorkout, recoveryMode.active]);
 
   // HR Recording (every 5s)
   useEffect(() => {
     if (activeWorkout && connectedDevice && heartRate > 0) {
       const interval = setInterval(() => {
+        const { rrIntervals, clearRRIntervals } = useBLEStore.getState();
         addHeartRateReading({
           timestamp: Date.now(),
           hr: heartRate,
+          rrIntervals: [...rrIntervals],
         });
+        clearRRIntervals();
       }, 5000);
       return () => clearInterval(interval);
     }
   }, [activeWorkout, connectedDevice, heartRate]);
 
+  // Recovery Timer
+  useEffect(() => {
+    if (recoveryMode.active && recoveryMode.timeLeft > 0) {
+      const interval = setInterval(() => {
+        setRecoveryMode((prev) => ({ ...prev, timeLeft: prev.timeLeft - 1 }));
+      }, 1000);
+      return () => clearInterval(interval);
+    } else if (recoveryMode.active && recoveryMode.timeLeft <= 0) {
+      finalizeWorkout();
+    }
+  }, [recoveryMode]);
+
   if (!activeWorkout) return null;
 
   const handleFinish = () => {
+    if (connectedDevice && heartRate > 0) {
+      setRecoveryMode({ active: true, timeLeft: 60 });
+    } else {
+      finalizeWorkout();
+    }
+  };
+
+  const finalizeWorkout = () => {
+    setRecoveryMode({ active: false, timeLeft: 0 });
+    if (connectedDevice && heartRate > 0) {
+      updateActiveWorkout({ recoveryHR: heartRate });
+    }
     const workoutId = finishWorkout();
     if (workoutId) {
       router.replace({
@@ -431,6 +460,25 @@ export default function ActiveWorkoutScreen() {
       
       {/* Floating Rest Timer */}
       <RestTimerOverlay />
+
+      {/* Recovery HR Modal */}
+      <Modal visible={recoveryMode.active} transparent animationType="fade">
+        <View style={styles.recoveryOverlay}>
+          <View style={styles.recoveryContent}>
+            <Text style={styles.recoveryTitle}>Measuring Recovery...</Text>
+            <Text style={styles.recoveryText}>Please stay still. Capturing your heart rate drop for accurate fitness metrics.</Text>
+            
+            <View style={styles.recoveryPulseContainer}>
+              <Ionicons name="heart" size={64} color={colors.error} />
+              <Text style={styles.recoveryHRText}>{heartRate} BPM</Text>
+            </View>
+
+            <Text style={styles.recoveryCountdown}>{recoveryMode.timeLeft}s</Text>
+
+            <Button title="Skip & Save" variant="outline" onPress={finalizeWorkout} />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -534,7 +582,7 @@ const styles = StyleSheet.create({
   },
   colHeaderInputs: {
     flexDirection: 'row',
-    width: 140, // 2 inputs wide
+    width: 140,
     justifyContent: 'space-around',
   },
   colHeaderLabel: {
@@ -544,7 +592,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   colHeaderCheck: {
-    width: 64, // width of action buttons area
+    width: 64,
   },
   setRow: {
     flexDirection: 'row',
@@ -584,9 +632,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 36,
   },
-  weightInputContainer: {
-    // Optionally distinct styling if needed
-  },
+  weightInputContainer: {},
   cellInput: {
     flex: 1,
     color: colors.textPrimary,
@@ -596,7 +642,7 @@ const styles = StyleSheet.create({
   actionsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: 64, // adjusted to fit both delete and check
+    width: 64,
     justifyContent: 'flex-end',
   },
   deleteButton: {
@@ -611,9 +657,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkboxContainerCompleted: {
-    // Just color logic in icon
-  },
+  checkboxContainerCompleted: {},
   addSetButton: {
     alignItems: 'center',
     paddingVertical: spacing.md,
@@ -624,4 +668,43 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: '600',
   },
+  recoveryOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  recoveryContent: {
+    backgroundColor: colors.backgroundSecondary,
+    padding: spacing.xl,
+    borderRadius: borderRadius.xl,
+    alignItems: 'center',
+    width: '80%',
+  },
+  recoveryTitle: {
+    ...textStyles.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
+  },
+  recoveryText: {
+    ...textStyles.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
+  },
+  recoveryPulseContainer: {
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  recoveryHRText: {
+    ...textStyles.h2,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+  },
+  recoveryCountdown: {
+    ...textStyles.h1,
+    color: colors.primary,
+    marginBottom: spacing.xl,
+  },
 });
+

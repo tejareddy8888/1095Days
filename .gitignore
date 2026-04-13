@@ -3,6 +3,7 @@ node_modules/
 
 # Expo
 .expo/
+.expo_local/
 dist/
 web-build/
 expo-env.d.ts
@@ -24,6 +25,7 @@ android/
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
 # Local env
 .env
@@ -40,3 +42,6 @@ yarn-error.*
 
 # Expo home (local workaround)
 .expo_home/
+
+.ai/
+.npm/

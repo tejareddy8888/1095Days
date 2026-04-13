@@ -94,6 +94,8 @@ export interface UserProfile {
   distanceUnit: DistanceUnit;
   restTimerDefault: number; // seconds
   barWeight: number; // kg
+  restingHeartRate?: number;
+  maxHeartRate?: number;
 }
 
 // ─── Workout Types (placeholders for Phase 3) ──────────────────────
@@ -131,6 +133,10 @@ export interface Workout {
   rpe?: number; // 1-10
   heartRateReadings?: HeartRateReading[];
   calories?: number;
+  trimp?: number;
+  recoveryHR?: number;
+  peakHR?: number;
+  hrvRMSSD?: number;
 }
 
 // ─── Template Types (placeholders for Phase 2) ─────────────────────
@@ -161,7 +167,7 @@ export type HRZone = 'rest' | 'warmup' | 'fatburn' | 'cardio' | 'peak';
 export interface HeartRateReading {
   timestamp: number;
   hr: number;
-  rrInterval?: number;
+  rrIntervals?: number[];
 }
 
 // ─── Personal Records ──────────────────────────────────────────────

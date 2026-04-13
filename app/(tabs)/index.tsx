@@ -34,6 +34,38 @@ export default function HomeScreen() {
     return acc + wkVolume;
   }, 0);
 
+  // Physiology Stats
+  const now = Date.now();
+  const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+  const last7DaysWorkouts = history.filter(wk => wk.completedAt && wk.completedAt >= sevenDaysAgo);
+  const sevenDayTrimp = Math.round(last7DaysWorkouts.reduce((acc, wk) => acc + (wk.trimp || 0), 0));
+
+  let recoveryHoursRemaining = 0;
+  let lastHRV = 0;
+  let lastVO2Max = 0;
+  if (history.length > 0) {
+    const latestWorkout = [...history].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))[0];
+    if (latestWorkout && latestWorkout.completedAt && latestWorkout.trimp) {
+      const hoursSinceCompleted = (now - latestWorkout.completedAt) / (1000 * 60 * 60);
+      // Rough estimation: 200 TRIMP = 48 hours recovery
+      const estimatedRecoveryHours = Math.min(72, (latestWorkout.trimp / 200) * 48);
+      recoveryHoursRemaining = Math.max(0, Math.round(estimatedRecoveryHours - hoursSinceCompleted));
+    }
+    if (latestWorkout?.hrvRMSSD) {
+      lastHRV = latestWorkout.hrvRMSSD;
+    }
+    if (latestWorkout?.peakHR) {
+      lastVO2Max = Math.round(15.3 * (latestWorkout.peakHR / 60));
+    }
+  }
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const todayWorkouts = history.filter(wk => wk.completedAt && wk.completedAt >= startOfDay.getTime());
+  const todayTrimp = todayWorkouts.reduce((acc, wk) => acc + (wk.trimp || 0), 0);
+  const baselineSleep = 8;
+  const sleepNeed = Math.min(12, baselineSleep + (todayTrimp / 100) * 1).toFixed(1);
+
   // Prepare chart data (Last 6 workouts Volume)
   const recentWorkouts = [...history]
     .sort((a, b) => a.startedAt - b.startedAt) // chronological
@@ -94,6 +126,31 @@ export default function HomeScreen() {
             Start a new workout now
           </Text>
         </Pressable>
+
+        {/* Physiology Section */}
+        <Text style={styles.sectionTitle}>Readiness & Recovery</Text>
+        <View style={styles.statsGrid}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{recoveryHoursRemaining}h</Text>
+            <Text style={styles.statLabel}>Recovery</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{sleepNeed}h</Text>
+            <Text style={styles.statLabel}>Sleep Need</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{lastHRV || '--'}</Text>
+            <Text style={styles.statLabel}>Last HRV (ms)</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{lastVO2Max || '--'}</Text>
+            <Text style={styles.statLabel}>VO2 Max</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{sevenDayTrimp}</Text>
+            <Text style={styles.statLabel}>7-Day Load</Text>
+          </View>
+        </View>
 
         <Text style={styles.sectionTitle}>All Time Stats</Text>
         <View style={styles.statsGrid}>
@@ -222,7 +279,7 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    minWidth: '45%',
+    minWidth: '30%',
     backgroundColor: colors.backgroundSecondary,
     borderRadius: borderRadius.lg,
     padding: spacing.lg,

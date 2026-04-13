@@ -4,7 +4,7 @@
     "slug": "fitness-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/icon-v2.png",
     "scheme": "fitnesstracker",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -20,10 +20,10 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/icon-v2.png",
         "backgroundColor": "#F5F5DC"
       },
-      "package": "com.1095Days.app",
+      "package": "com.days1095.app",
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
@@ -33,7 +33,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/icon-v2.png"
     },
     "plugins": [
       "expo-router",
@@ -54,7 +54,7 @@
       "typedRoutes": true
     },
     "splash": {
-      "image": "./assets/images/splash-icon.png",
+      "image": "./assets/images/icon-v2.png",
       "resizeMode": "contain",
       "backgroundColor": "#F5F5DC"
     },

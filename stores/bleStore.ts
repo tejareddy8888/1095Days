@@ -30,6 +30,7 @@ interface BLEState {
   isScanning: boolean;
   discoveredDevices: Device[];
   heartRate: number;
+  rrIntervals: number[];
   batteryLevel: number;
   status: 'disconnected' | 'scanning' | 'connecting' | 'connected';
   error: string | null;
@@ -41,6 +42,7 @@ interface BLEState {
   stopScan: () => void;
   connectToDevice: (device: Device) => Promise<void>;
   disconnect: () => Promise<void>;
+  clearRRIntervals: () => void;
 }
 
 export const useBLEStore = create<BLEState>((set, get) => ({
@@ -49,6 +51,7 @@ export const useBLEStore = create<BLEState>((set, get) => ({
   isScanning: false,
   discoveredDevices: [],
   heartRate: 0,
+  rrIntervals: [],
   batteryLevel: 0,
   status: 'disconnected',
   error: null,
@@ -72,10 +75,17 @@ export const useBLEStore = create<BLEState>((set, get) => ({
       manager.onStateChange((state: any) => {
         console.log('Bluetooth state change:', state);
         set({ bluetoothState: state });
+        if (state === 'PoweredOn' && get().status === 'disconnected') {
+           // We could auto-scan here, but we let startScan handle it.
+        }
       }, true);
     } catch (error) {
       console.warn('Failed to initialize BleManager.', error);
     }
+  },
+
+  clearRRIntervals: () => {
+    set({ rrIntervals: [] });
   },
 
   startScan: async () => {
@@ -93,17 +103,35 @@ export const useBLEStore = create<BLEState>((set, get) => ({
       }
     }
 
-    // Check state before scanning
-    const state = await manager.state();
+    // Wait for PoweredOn state before scanning
+    let state = await manager.state();
     if (state !== 'PoweredOn') {
-      set({ error: `Bluetooth is not ready (State: ${state}). Please ensure Bluetooth is enabled.` });
-      return;
+      console.log(`Bluetooth not ready (State: ${state}). Waiting for PoweredOn...`);
+      // wait a bit for it to turn on (common on iOS right after init)
+      await new Promise<void>((resolve) => {
+        const sub = manager.onStateChange((newState: any) => {
+          if (newState === 'PoweredOn') {
+            sub.remove();
+            resolve();
+          }
+        }, true);
+        // Timeout after 3 seconds
+        setTimeout(() => {
+          sub.remove();
+          resolve();
+        }, 3000);
+      });
+      state = await manager.state();
+      if (state !== 'PoweredOn') {
+        set({ error: `Bluetooth is not ready (State: ${state}). Please ensure Bluetooth is enabled.` });
+        return;
+      }
     }
 
     set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
 
-    // Scanning with null filter for discovery debugging
-    manager.startDeviceScan(null, null, (error, device) => {
+    // Scanning with 180d filter to capture all HR monitors securely
+    manager.startDeviceScan([HR_SERVICE_UUID], null, (error, device) => {
       if (error) {
         console.error('Scan Error:', error);
         set({ error: error.message, isScanning: false, status: 'disconnected' });
@@ -111,16 +139,9 @@ export const useBLEStore = create<BLEState>((set, get) => ({
       }
 
       if (device) {
-        const name = device.name || device.localName || 'Unknown Device';
-        const isPolar = name.toLowerCase().includes('polar');
-        const hasHR = device.serviceUUIDs?.includes(HR_SERVICE_UUID.toLowerCase()) || 
-                      device.serviceUUIDs?.includes(HR_SERVICE_UUID.toUpperCase());
-
-        if (isPolar || hasHR) {
-          const { discoveredDevices } = get();
-          if (!discoveredDevices.find((d) => d.id === device.id)) {
-            set({ discoveredDevices: [...discoveredDevices, device] });
-          }
+        const { discoveredDevices } = get();
+        if (!discoveredDevices.find((d) => d.id === device.id)) {
+          set({ discoveredDevices: [...discoveredDevices, device] });
         }
       }
     });
@@ -160,13 +181,18 @@ export const useBLEStore = create<BLEState>((set, get) => ({
             return;
           }
           if (characteristic?.value) {
-            const decodedHR = decodeHeartRate(characteristic.value);
-            set({ heartRate: decodedHR });
+            const decoded = decodeHeartRate(characteristic.value);
+            set((state) => ({ 
+              heartRate: decoded.hr,
+              rrIntervals: decoded.rrIntervals.length > 0 
+                ? [...state.rrIntervals, ...decoded.rrIntervals].slice(-100) // keep last 100 RR intervals for HRV calculation
+                : state.rrIntervals
+            }));
           }
         }
       );
 
-      // Read Battery Level once (and maybe occasionally)
+      // Read Battery Level once
       try {
         const battChar = await connectedDevice.readCharacteristicForService(
           BATTERY_SERVICE_UUID,
@@ -182,7 +208,7 @@ export const useBLEStore = create<BLEState>((set, get) => ({
 
       // Monitor disconnection
       manager.onDeviceDisconnected(device.id, () => {
-        set({ connectedDevice: null, status: 'disconnected', heartRate: 0 });
+        set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
       });
 
     } catch (e: any) {
@@ -194,7 +220,7 @@ export const useBLEStore = create<BLEState>((set, get) => ({
     const { connectedDevice } = get();
     if (connectedDevice) {
       await connectedDevice.cancelConnection();
-      set({ connectedDevice: null, status: 'disconnected', heartRate: 0 });
+      set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
     }
   },
 }));
@@ -202,17 +228,40 @@ export const useBLEStore = create<BLEState>((set, get) => ({
 /**
  * Decodes the Heart Rate Measurement characteristic value.
  * Standard GATT format: 
- * - Byte 0: Flags
- * - Byte 1: Heart Rate Value (8-bit or 16-bit)
+ * - Byte 0: Flags (Bit 0: 16-bit HR, Bit 3: Energy expended, Bit 4: RR-Interval)
  */
-function decodeHeartRate(base64Value: string): number {
+function decodeHeartRate(base64Value: string): { hr: number, rrIntervals: number[] } {
   const buffer = Buffer.from(base64Value, 'base64');
   const flags = buffer.readUInt8(0);
   const is16Bit = flags & 0x01;
+  const hasRR = (flags & 0x10) !== 0;
   
+  let hr = 0;
+  let offset = 1;
+
   if (is16Bit) {
-    return buffer.readUInt16LE(1);
+    hr = buffer.readUInt16LE(offset);
+    offset += 2;
   } else {
-    return buffer.readUInt8(1);
+    hr = buffer.readUInt8(offset);
+    offset += 1;
   }
+
+  // Energy expended flag (0x08)
+  if ((flags & 0x08) !== 0) {
+    offset += 2;
+  }
+
+  const rrIntervals = [];
+  if (hasRR) {
+    while (offset + 1 < buffer.length) {
+      const rr = buffer.readUInt16LE(offset);
+      // RR interval is in units of 1/1024 seconds. 
+      // To get milliseconds: rr * (1000 / 1024) = rr / 1.024
+      rrIntervals.push(Math.round(rr / 1.024));
+      offset += 2;
+    }
+  }
+
+  return { hr, rrIntervals };
 }
