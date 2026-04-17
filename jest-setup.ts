@@ -1,0 +1,104 @@
+// @ts-ignore
+global.__DEV__ = true;
+
+import '@testing-library/jest-native/extend-expect';
+
+// Mock react-native
+jest.mock('react-native', () => ({
+  Platform: {
+    OS: 'ios',
+    select: jest.fn((objs) => objs.ios),
+  },
+  PermissionsAndroid: {
+    request: jest.fn().mockResolvedValue('granted'),
+    PERMISSIONS: {
+      ACCESS_FINE_LOCATION: 'ACCESS_FINE_LOCATION',
+    },
+    RESULTS: {
+      GRANTED: 'granted',
+    },
+  },
+  NativeModules: {},
+  StyleSheet: {
+    create: (s: any) => s,
+    hairlineWidth: 1,
+  },
+  Dimensions: {
+    get: jest.fn().mockReturnValue({ width: 375, height: 812 }),
+  },
+}));
+
+// Mock AsyncStorage
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+
+// Mock Expo Haptics
+jest.mock('expo-haptics', () => ({
+  notificationAsync: jest.fn().mockResolvedValue(true),
+  impactAsync: jest.fn().mockResolvedValue(true),
+  NotificationFeedbackType: {
+    Success: 'success',
+  },
+  ImpactFeedbackStyle: {
+    Light: 'light',
+    Medium: 'medium',
+  },
+}));
+
+// Mock Notifee
+jest.mock('@notifee/react-native', () => ({
+  createChannel: jest.fn().mockResolvedValue(true),
+  displayNotification: jest.fn().mockResolvedValue(true),
+  requestPermission: jest.fn().mockResolvedValue({ status: 'granted' }),
+  stopForegroundService: jest.fn().mockResolvedValue(true),
+  cancelNotification: jest.fn().mockResolvedValue(true),
+  AndroidImportance: { DEFAULT: 3 },
+  AndroidColor: { RED: 'red' },
+}));
+
+// Mock BLE PLX
+jest.mock('@sfourdrinier/react-native-ble-plx', () => ({
+  BleManager: jest.fn().mockImplementation(() => ({
+    state: jest.fn().mockResolvedValue('PoweredOn'),
+    onStateChange: jest.fn(),
+    startDeviceScan: jest.fn(),
+    stopDeviceScan: jest.fn(),
+    connectToDevice: jest.fn(),
+    onDeviceDisconnected: jest.fn(),
+    cancelConnection: jest.fn().mockResolvedValue(true),
+    setLogLevel: jest.fn(),
+  })),
+  State: { PoweredOn: 'PoweredOn' },
+  LogLevel: { Verbose: 'Verbose' },
+}));
+
+// Mock Expo Notifications
+jest.mock('expo-notifications', () => ({
+  setNotificationHandler: jest.fn(),
+  requestPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
+  scheduleNotificationAsync: jest.fn().mockResolvedValue('test-id'),
+  cancelScheduledNotificationAsync: jest.fn(),
+}));
+
+// Mock Expo Router
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: jest.fn().mockReturnValue({}),
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+  },
+  useSegments: jest.fn().mockReturnValue([]),
+  useRootNavigationState: jest.fn().mockReturnValue({ key: 'test' }),
+}));
+
+// Mock Expo Constants
+jest.mock('expo-constants', () => ({
+  expoConfig: {
+    extra: {},
+  },
+}));
+
+// Mock Reanimated
+global.ReanimatedDataMock = { now: () => Date.now() };

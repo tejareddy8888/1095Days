@@ -101,7 +101,7 @@ export default function HistoryScreen() {
             <Text style={styles.statText}>{workout.calories} kcal</Text>
           </View>
         )}
-        {workout.rpe && (
+        {workout.rpe !== undefined && workout.rpe !== null && (
           <View style={styles.stat}>
             <Text style={styles.statText}>RPE {workout.rpe}</Text>
           </View>

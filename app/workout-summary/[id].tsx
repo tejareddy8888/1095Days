@@ -37,7 +37,6 @@ export default function WorkoutSummaryScreen() {
 
   const workout = history.find((w) => w.id === id);
 
-  const [rpe, setRpe] = useState<number | undefined>(workout?.rpe);
   const [notes, setNotes] = useState<string>(workout?.notes || '');
 
   // If workout not found (shouldn't happen), go back
@@ -50,7 +49,7 @@ export default function WorkoutSummaryScreen() {
   if (!workout) return null;
 
   const handleDone = () => {
-    updateHistoryWorkout(workout.id, { rpe, notes });
+    updateHistoryWorkout(workout.id, { notes });
     router.replace('/');
   };
 
@@ -119,6 +118,12 @@ export default function WorkoutSummaryScreen() {
                 <Text style={styles.statValue}>{workout.trimp}</Text>
               </View>
             ) : null}
+            {workout.recoveryHR && workout.peakHR ? (
+              <View style={styles.statBox}>
+                <Text style={styles.statLabel}>HR Recovery</Text>
+                <Text style={styles.statValue}>{workout.peakHR - workout.recoveryHR} bpm drop</Text>
+              </View>
+            ) : null}
             {workout.peakHR ? (
               <View style={styles.statBox}>
                 <Text style={styles.statLabel}>Peak HR</Text>
@@ -131,18 +136,13 @@ export default function WorkoutSummaryScreen() {
                 <Text style={styles.statValue}>{workout.hrvRMSSD} ms</Text>
               </View>
             ) : null}
-            {workout.peakHR && (
+            {!!workout.peakHR && (
               <View style={styles.statBox}>
                 <Text style={styles.statLabel}>Est. VO2 Max</Text>
                 <Text style={styles.statValue}>{Math.round(15.3 * (workout.peakHR / 60))}</Text>
               </View>
             )}
-            {workout.recoveryHR && workout.peakHR ? (
-              <View style={styles.statBox}>
-                <Text style={styles.statLabel}>HR Recovery</Text>
-                <Text style={styles.statValue}>{workout.peakHR - workout.recoveryHR} bpm drop</Text>
-              </View>
-            ) : null}          </View>
+          </View>
 
           {/* Heart Rate Chart */}
           {hasHRData && hrChartData && (
@@ -184,35 +184,6 @@ export default function WorkoutSummaryScreen() {
             })}
           </View>
 
-          {/* RPE Selector */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>How hard was it? (RPE 1-10)</Text>
-            <View style={styles.rpeContainer}>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                <Pressable
-                  key={num}
-                  style={[
-                    styles.rpeButton,
-                    rpe === num && styles.rpeButtonActive,
-                  ]}
-                  onPress={() => setRpe(num)}
-                >
-                  <Text
-                    style={[
-                      styles.rpeText,
-                      rpe === num && styles.rpeTextActive,
-                    ]}
-                  >
-                    {num}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.rpeLabel}>
-              {rpe ? `RPE ${rpe}: ${getRpeDescription(rpe)}` : 'Select exertion level'}
-            </Text>
-          </View>
-
           {/* Notes */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Notes</Text>
@@ -238,14 +209,7 @@ export default function WorkoutSummaryScreen() {
   );
 }
 
-function getRpeDescription(rpe: number) {
-  if (rpe <= 2) return 'Very Light';
-  if (rpe <= 4) return 'Light';
-  if (rpe <= 6) return 'Moderate';
-  if (rpe <= 8) return 'Hard';
-  if (rpe <= 9) return 'Very Hard';
-  return 'Maximum Effort';
-}
+
 
 const styles = StyleSheet.create({
   container: {
@@ -330,39 +294,7 @@ const styles = StyleSheet.create({
     ...textStyles.bodySmall,
     color: colors.textSecondary,
   },
-  rpeContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  rpeButton: {
-    width: '18%',
-    aspectRatio: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: borderRadius.md,
-    backgroundColor: colors.backgroundTertiary,
-    marginBottom: spacing.xs,
-  },
-  rpeButtonActive: {
-    backgroundColor: colors.primary,
-  },
-  rpeText: {
-    ...textStyles.h4,
-    color: colors.textPrimary,
-  },
-  rpeTextActive: {
-    color: colors.textInverse,
-  },
-  rpeLabel: {
-    ...textStyles.bodySmall,
-    color: colors.primary,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    marginTop: spacing.xs,
-  },
+
   notesInput: {
     backgroundColor: colors.backgroundSecondary,
     borderRadius: borderRadius.lg,

@@ -7,6 +7,7 @@ import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { Button } from '@/components/ui';
 import { useTemplateStore } from '@/stores/templateStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
+import { useWorkoutStore } from '@/stores/workoutStore';
 import { Template } from '@/types';
 
 // ─── Template Card Component ──────────────────────────────────────────
@@ -66,6 +67,7 @@ function TemplateCard({ template, onPress, onQuickStart }: TemplateCardProps) {
 
 export default function WorkoutScreen() {
   const { templates } = useTemplateStore();
+  const { activeWorkout } = useWorkoutStore();
 
   const handleCreateTemplate = () => {
     router.push('/template/new');
@@ -82,7 +84,7 @@ export default function WorkoutScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView 
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -90,6 +92,23 @@ export default function WorkoutScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>Workout</Text>
         </View>
+
+        {/* Active Workout Quick Link */}
+        {activeWorkout && (
+          <Pressable 
+            style={styles.activeWorkoutCard}
+            onPress={() => router.push('/active-workout')}
+          >
+            <View style={styles.activeWorkoutInfo}>
+              <Ionicons name="fitness" size={24} color={colors.primary} />
+              <View>
+                <Text style={styles.activeWorkoutTitle}>Active: {activeWorkout.name || 'Quick Workout'}</Text>
+                <Text style={styles.activeWorkoutSub}>In Progress — Tap to resume</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          </Pressable>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.quickActions}>
@@ -172,6 +191,30 @@ const styles = StyleSheet.create({
   },
   startEmptyButton: {
     paddingVertical: spacing.lg,
+  },
+  activeWorkoutCard: {
+    backgroundColor: colors.primaryMuted,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing['2xl'],
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  activeWorkoutInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  activeWorkoutTitle: {
+    ...textStyles.h4,
+    color: colors.textPrimary,
+  },
+  activeWorkoutSub: {
+    ...textStyles.bodySmall,
+    color: colors.textSecondary,
   },
   templatesSection: {
     flex: 1,

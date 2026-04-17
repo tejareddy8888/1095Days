@@ -145,7 +145,7 @@ export default function OnboardingScreen() {
   const steps = [renderStep0, renderStep1, renderStep2, renderStep3];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.progressContainer}>
         {steps.map((_, i) => (
           <View 
@@ -302,6 +302,7 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     padding: spacing['2xl'],
+    paddingBottom: spacing['4xl'],
     gap: spacing.md,
   },
   backButton: {

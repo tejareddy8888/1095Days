@@ -10,6 +10,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Workout, WorkoutExercise, WorkoutSet, Template, PersonalRecord, PRType, HeartRateReading } from '@/types';
 import { useSettingsStore } from './settingsStore';
+import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
+import { saveWorkoutToHealthKit } from '@/utils/healthKit';
 
 interface WorkoutStore {
   activeWorkout: Workout | null;
@@ -27,7 +29,9 @@ interface WorkoutStore {
   updateActiveWorkout: (updates: Partial<Workout>) => void;
   addExerciseToActiveWorkout: (exerciseId: string, defaultSets?: number, defaultReps?: number, defaultDuration?: number) => void;
   removeExerciseFromActiveWorkout: (workoutExerciseId: string) => void;
+  reorderExercises: (exercises: WorkoutExercise[]) => void;
   updateSet: (workoutExerciseId: string, setId: string, updates: Partial<WorkoutSet>) => void;
+  autoFillFromPrevious: (workoutExerciseId: string, previousExercise: WorkoutExercise) => void;
   addSet: (workoutExerciseId: string) => void;
   removeSet: (workoutExerciseId: string, setId: string) => void;
   finishWorkout: () => string | undefined;
@@ -74,6 +78,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           name: 'Empty Workout',
         };
         set({ activeWorkout: newWorkout, restTimerEnd: null, restTimerDuration: null });
+        startWorkoutForegroundService('Empty Workout').catch(console.error);
       },
 
       startWorkoutFromTemplate: (template) => {
@@ -104,12 +109,47 @@ export const useWorkoutStore = create<WorkoutStore>()(
         };
 
         set({ activeWorkout: newWorkout, restTimerEnd: null, restTimerDuration: null });
+        startWorkoutForegroundService(template.name).catch(console.error);
       },
 
       updateActiveWorkout: (updates) => {
         const { activeWorkout } = get();
         if (!activeWorkout) return;
         set({ activeWorkout: { ...activeWorkout, ...updates } });
+      },
+
+      autoFillFromPrevious: (workoutExerciseId, previousExercise) => {
+        const { activeWorkout } = get();
+        if (!activeWorkout) return;
+
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+        const newExercises = activeWorkout.exercises.map((ex) => {
+          if (ex.id !== workoutExerciseId) return ex;
+          
+          const newSets: WorkoutSet[] = previousExercise.sets.map((ps, i) => ({
+            id: generateId('set'),
+            setNumber: i + 1,
+            reps: ps.reps,
+            weight: ps.weight,
+            weightUnit: ps.weightUnit,
+            weightString: ps.weightString,
+            duration: ps.duration,
+            distance: ps.distance,
+            completed: false,
+            isWarmup: ps.isWarmup,
+            type: ps.type,
+          }));
+
+          return { ...ex, sets: newSets };
+        });
+
+        set({
+          activeWorkout: {
+            ...activeWorkout,
+            exercises: newExercises,
+          },
+        });
       },
 
       addExerciseToActiveWorkout: (exerciseId, defaultSets = 3, defaultReps, defaultDuration) => {
@@ -148,6 +188,20 @@ export const useWorkoutStore = create<WorkoutStore>()(
         // re-order
         const reordered = newExercises.map((ex, i) => ({ ...ex, order: i }));
 
+        set({
+          activeWorkout: {
+            ...activeWorkout,
+            exercises: reordered,
+          },
+        });
+      },
+
+      reorderExercises: (exercises) => {
+        const { activeWorkout } = get();
+        if (!activeWorkout) return;
+
+        // Ensure order field is correct
+        const reordered = exercises.map((ex, i) => ({ ...ex, order: i }));
         set({
           activeWorkout: {
             ...activeWorkout,
@@ -288,6 +342,12 @@ export const useWorkoutStore = create<WorkoutStore>()(
           hrvRMSSD: Math.round(hrvRMSSD * 10) / 10,
         };
 
+        // Sync to HealthKit if enabled
+        const { userProfile } = useSettingsStore.getState();
+        if (userProfile.healthKitEnabled) {
+          saveWorkoutToHealthKit(finishedWorkout).catch(console.error);
+        }
+
         // Calculate PRs
         let updatedPRs = [...personalRecords];
         
@@ -334,6 +394,8 @@ export const useWorkoutStore = create<WorkoutStore>()(
           activeWorkout: null,
           personalRecords: updatedPRs,
         });
+
+        stopWorkoutForegroundService().catch(console.error);
 
         return finishedWorkout.id;
       },
@@ -403,6 +465,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
       discardWorkout: () => {
         set({ activeWorkout: null });
+        stopWorkoutForegroundService().catch(console.error);
       },
 
       setHydrated: () => {

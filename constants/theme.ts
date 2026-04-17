@@ -7,16 +7,16 @@
  */
 export const colors = {
   // Backgrounds
-  background: '#F5F5DC',         // Beige primary
-  backgroundSecondary: '#EBEBD3', // Slightly darker for cards
-  backgroundTertiary: '#E1E1C9',  // Card hover / elevated surfaces
-  backgroundElevated: '#F5F5DC',  // Modal, sheet overlays
+  background: '#0A0A0A',         // Near black primary
+  backgroundSecondary: '#1A1A1E', // Dark blue-gray for cards
+  backgroundTertiary: '#252532',  // Card hover / elevated surfaces
+  backgroundElevated: '#000000',  // Modal, sheet overlays
 
   // Accent / Brand
-  primary: '#228B22',            // Forest green — primary actions
-  primaryDark: '#006400',        // Pressed state
-  primaryLight: '#32CD32',       // Hover / subtle accents
-  primaryMuted: 'rgba(34, 139, 34, 0.15)', // Backgrounds with tint
+  primary: '#00BFA6',            // Teal/Cyan — primary actions
+  primaryDark: '#008F76',        // Pressed state
+  primaryLight: '#33CFA9',       // Hover / subtle accents
+  primaryMuted: 'rgba(0, 191, 166, 0.15)', // Backgrounds with tint
 
   // Success / PR celebration
   success: '#00E676',
@@ -31,24 +31,24 @@ export const colors = {
   errorMuted: 'rgba(255, 82, 82, 0.15)',
 
   // Text
-  textPrimary: '#003300',        // Dark green main text
-  textSecondary: '#004D00',      // Medium green labels
-  textTertiary: '#006600',       // Light green ghost text
-  textInverse: '#F5F5DC',        // Beige text on green backgrounds
+  textPrimary: '#E0E0E0',        // Light gray main text
+  textSecondary: '#B0B0B0',      // Medium gray labels
+  textTertiary: '#808080',       // Light gray ghost text
+  textInverse: '#0A0A0A',        // Dark text on cyan backgrounds
 
   // Borders & Dividers
-  border: '#DCDCAA',
-  borderLight: '#E6E6B8',
+  border: '#333333',
+  borderLight: '#404040',
 
   // Heart Rate Zones (Polar integration)
-  hrZone1: '#90CAF9',  // Rest / Very Light
-  hrZone2: '#66BB6A',  // Light / Fat Burn
-  hrZone3: '#FFEE58',  // Moderate
-  hrZone4: '#FFA726',  // Hard / Cardio
-  hrZone5: '#EF5350',  // Max / Peak
+  hrZone1: '#4FC3F7',  // Rest / Very Light
+  hrZone2: '#81C784',  // Light / Fat Burn
+  hrZone3: '#FFEB3B',  // Moderate
+  hrZone4: '#FF9800',  // Hard / Cardio
+  hrZone5: '#F44336',  // Max / Peak
 
   // Miscellaneous
-  overlay: 'rgba(0, 0, 0, 0.6)',
+  overlay: 'rgba(0, 0, 0, 0.8)',
   transparent: 'transparent',
   white: '#FFFFFF',
   black: '#000000',

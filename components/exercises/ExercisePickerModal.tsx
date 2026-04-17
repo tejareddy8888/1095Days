@@ -15,6 +15,7 @@ import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { useExerciseStore } from '@/stores/exerciseStore';
 import { Exercise } from '@/types';
 import { Button } from '@/components/ui';
+import AddExerciseModal from './AddExerciseModal';
 
 interface Props {
   visible: boolean;
@@ -37,6 +38,7 @@ export default function ExercisePickerModal({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(initialSelectedIds));
+  const [showAddModal, setShowAddModal] = useState(false);
 
   // Reset internal state ONLY when the modal becomes visible
   React.useEffect(() => {
@@ -162,10 +164,19 @@ export default function ExercisePickerModal({
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Text style={styles.emptyText}>No exercises found</Text>
+              <Pressable style={styles.createButton} onPress={() => setShowAddModal(true)}>
+                <Ionicons name="add" size={20} color={colors.primary} />
+                <Text style={styles.createButtonText}>Create custom exercise</Text>
+              </Pressable>
             </View>
           }
         />
       </SafeAreaView>
+
+      <AddExerciseModal
+        visible={showAddModal}
+        onClose={() => setShowAddModal(false)}
+      />
     </View>
   );
 }
@@ -278,5 +289,20 @@ const styles = StyleSheet.create({
   emptyText: {
     ...textStyles.body,
     color: colors.textSecondary,
+  },
+  createButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.primaryMuted,
+    borderRadius: borderRadius.lg,
+    gap: spacing.sm,
+  },
+  createButtonText: {
+    ...textStyles.body,
+    color: colors.primary,
+    fontWeight: '600',
   },
 });

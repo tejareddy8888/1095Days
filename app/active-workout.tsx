@@ -11,9 +11,15 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import DraggableFlatList, { 
+  ScaleDecorator, 
+  RenderItemParams 
+} from 'react-native-draggable-flatlist';
+import { Swipeable } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
@@ -24,8 +30,10 @@ import { Button } from '@/components/ui';
 import ExercisePickerModal from '@/components/exercises/ExercisePickerModal';
 import RestTimerOverlay from '@/components/workout/RestTimerOverlay';
 import PlateCalculatorModal from '@/components/workout/PlateCalculatorModal';
+import PlateQuickView from '@/components/workout/PlateQuickView';
 import LiveHeartRate from '@/components/ble/LiveHeartRate';
-import { WorkoutExercise, WorkoutSet, Exercise } from '@/types';
+import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
+import { WorkoutSet, WorkoutExercise, SetType } from '@/types';
 
 // ─── Format Utils ────────────────────────────────────────────────────
 
@@ -48,13 +56,16 @@ interface SetRowProps {
 }
 
 function SetRow({ setInfo, prevSet, workoutExerciseId, isCardio, onUpdate, onRemove }: SetRowProps) {
-  const { id, setNumber, weight, reps, duration, distance, completed } = setInfo;
+  const { id, setNumber, weight, reps, duration, distance, completed, weightUnit, weightString, type } = setInfo;
   const { userProfile } = useSettingsStore();
+
+  const activeUnit = weightUnit || userProfile.weightUnit;
+  const isCustom = activeUnit === 'custom';
 
   const prevDisplay = prevSet 
     ? (isCardio 
         ? `${prevSet.duration || 0}m · ${prevSet.distance || 0}${userProfile.distanceUnit}` 
-        : `${prevSet.weight || 0}${userProfile.weightUnit} × ${prevSet.reps || 0}`)
+        : `${prevSet.weightUnit === 'custom' ? (prevSet.weightString || '?') : (prevSet.weight || 0)}${prevSet.weightUnit || userProfile.weightUnit} × ${prevSet.reps || 0}`)
     : '-';
 
   const handleRemove = () => {
@@ -69,88 +80,139 @@ function SetRow({ setInfo, prevSet, workoutExerciseId, isCardio, onUpdate, onRem
     }
   };
 
+  const cycleUnit = () => {
+    const units: ('kg' | 'lbs' | 'machine' | 'custom')[] = ['kg', 'lbs', 'machine', 'custom'];
+    const currentIdx = units.indexOf(activeUnit);
+    const nextUnit = units[(currentIdx + 1) % units.length];
+    onUpdate(id, { weightUnit: nextUnit });
+  };
+
+  const cycleSetType = () => {
+    const types: (SetType)[] = ['normal', 'warmup', 'topset', 'dropset', 'failure', 'myoreps'];
+    const currentIdx = types.indexOf(type || 'normal');
+    const nextType = types[(currentIdx + 1) % types.length];
+    onUpdate(id, { type: nextType, isWarmup: nextType === 'warmup' });
+  };
+
+  const getTypeColor = () => {
+    switch (type) {
+      case 'warmup': return colors.textTertiary;
+      case 'topset': return '#FF9800';
+      case 'dropset': return '#E91E63';
+      case 'failure': return colors.error;
+      case 'myoreps': return '#9C27B0';
+      default: return colors.textSecondary;
+    }
+  };
+
+  const renderRightActions = () => (
+    <Pressable onPress={handleRemove} style={styles.swipeDeleteAction}>
+      <Ionicons name="trash" size={20} color={colors.textInverse} />
+    </Pressable>
+  );
+
   return (
-    <View style={[styles.setRow, completed && styles.setRowCompleted]}>
-      <Pressable onLongPress={handleRemove} style={styles.setNumberContainer}>
-        <Text style={styles.setNumber}>{setNumber}</Text>
-      </Pressable>
-
-      {/* Previous info */}
-      <Text style={styles.setPrevious}>{prevDisplay}</Text> 
-
-      {/* Inputs block depending on exercise type */}
-      <View style={styles.inputsBlock}>
-        {isCardio ? (
-          <>
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.cellInput}
-                keyboardType="number-pad"
-                placeholder="min"
-                placeholderTextColor={colors.textTertiary}
-                value={duration ? duration.toString() : ''}
-                onChangeText={(val) => onUpdate(id, { duration: parseInt(val) || undefined })}
-              />
-            </View>
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.cellInput}
-                keyboardType="decimal-pad"
-                placeholder={userProfile.distanceUnit}
-                placeholderTextColor={colors.textTertiary}
-                value={distance ? distance.toString() : ''}
-                onChangeText={(val) => onUpdate(id, { distance: parseFloat(val.replace(',', '.')) || undefined })}
-              />
-            </View>
-          </>
-        ) : (
-          <>
-            <View style={[styles.inputContainer, styles.weightInputContainer]}>
-              <TextInput
-                style={styles.cellInput}
-                keyboardType="decimal-pad"
-                placeholder={userProfile.weightUnit}
-                placeholderTextColor={colors.textTertiary}
-                value={weight ? weight.toString() : ''}
-                onChangeText={(val) => onUpdate(id, { weight: parseFloat(val.replace(',', '.')) || undefined })}
-              />
-            </View>
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.cellInput}
-                keyboardType="number-pad"
-                placeholder="reps"
-                placeholderTextColor={colors.textTertiary}
-                value={reps ? reps.toString() : ''}
-                onChangeText={(val) => onUpdate(id, { reps: parseInt(val) || undefined })}
-              />
-            </View>
-          </>
-        )}
-      </View>
-
-      {/* Action Buttons */}
-      <View style={styles.actionsContainer}>
-        {/* Delete button */}
-        {!completed && (
-          <Pressable onPress={handleRemove} style={styles.deleteButton}>
-            <Ionicons name="trash-outline" size={16} color={colors.error} />
-          </Pressable>
-        )}
-
-        {/* Checkbox */}
-        <Pressable
-          style={[styles.checkboxContainer, completed && styles.checkboxContainerCompleted]}
-          onPress={() => onUpdate(id, { completed: !completed })}
+    <Swipeable 
+      renderRightActions={renderRightActions}
+      friction={2}
+      rightThreshold={40}
+    >
+      <View style={[styles.setRow, completed && styles.setRowCompleted]}>
+        <Pressable 
+          onPress={cycleSetType}
+          onLongPress={handleRemove} 
+          style={styles.setNumberContainer}
         >
-          <Ionicons
-            name="checkmark"
-            size={18}
-            color={completed ? colors.textInverse : 'transparent'}
-          />
+          <Text style={[styles.setNumber, { color: getTypeColor() }]}>
+            {type === 'warmup' ? 'W' : type === 'dropset' ? 'D' : type === 'failure' ? 'F' : type === 'myoreps' ? 'M' : type === 'topset' ? 'T' : setNumber}
+          </Text>
         </Pressable>
+
+        {/* Previous info */}
+        <Text style={styles.setPrevious}>{prevDisplay}</Text>
+
+        {/* Inputs block depending on exercise type */}
+        <View style={styles.inputsBlock}>
+          {isCardio ? (
+            <>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.cellInput}
+                  keyboardType="number-pad"
+                  placeholder="min"
+                  placeholderTextColor={colors.textTertiary}
+                  value={duration ? duration.toString() : ''}
+                  onChangeText={(val) => onUpdate(id, { duration: parseInt(val) || undefined })}
+                />
+              </View>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.cellInput}
+                  keyboardType="decimal-pad"
+                  placeholder={userProfile.distanceUnit}
+                  placeholderTextColor={colors.textTertiary}
+                  value={distance ? distance.toString() : ''}
+                  onChangeText={(val) => onUpdate(id, { distance: parseFloat(val.replace(',', '.')) || undefined })}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={[styles.inputContainer, styles.weightInputContainer]}>
+                <TextInput
+                  style={styles.cellInput}
+                  keyboardType={isCustom ? "default" : "decimal-pad"}
+                  placeholder={activeUnit}
+                  placeholderTextColor={colors.textTertiary}
+                  value={isCustom ? (weightString || '') : (weight ? weight.toString() : '')}
+                  onChangeText={(val) => {
+                    if (isCustom) {
+                      onUpdate(id, { weightString: val });
+                    } else {
+                      onUpdate(id, { weight: parseFloat(val.replace(',', '.')) || undefined });
+                    }
+                  }}
+                />
+                <Pressable onPress={cycleUnit} style={styles.unitBadge}>
+                  <Text style={styles.unitBadgeText}>{activeUnit}</Text>
+                </Pressable>
+              </View>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.cellInput}
+                  keyboardType="number-pad"
+                  placeholder="reps"
+                  placeholderTextColor={colors.textTertiary}
+                  value={reps ? reps.toString() : ''}
+                  onChangeText={(val) => onUpdate(id, { reps: parseInt(val) || undefined })}
+                />
+              </View>
+            </>
+          )}
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionsContainer}>
+          <Pressable
+            style={[styles.checkboxContainer, completed && styles.checkboxContainerCompleted]}
+            onPress={() => {
+              onUpdate(id, { completed: !completed });
+              if (!completed) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              }
+            }}
+          >
+            <View style={[styles.checkbox, completed && styles.checkboxActive]}>
+              <Ionicons
+                name="checkmark"
+                size={18}
+                color={completed ? colors.textInverse : colors.border}
+              />
+            </View>
+          </Pressable>
+        </View>
       </View>
-    </View>
+    </Swipeable>
   );
 }
 
@@ -159,17 +221,24 @@ function SetRow({ setInfo, prevSet, workoutExerciseId, isCardio, onUpdate, onRem
 interface ActiveExerciseCardProps {
   workoutExercise: WorkoutExercise;
   onOpenPlateCalc: (initialWeight?: number) => void;
+  drag?: () => void;
+  isActive?: boolean;
 }
 
-function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc }: ActiveExerciseCardProps) {
+function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc, drag, isActive }: ActiveExerciseCardProps) {
   const { getExerciseById } = useExerciseStore();
-  const { addSet, removeSet, updateSet, removeExerciseFromActiveWorkout, history } = useWorkoutStore();
+  const { addSet, removeSet, updateSet, removeExerciseFromActiveWorkout, history, autoFillFromPrevious } = useWorkoutStore();
   const { userProfile } = useSettingsStore();
 
   const dbExercise = getExerciseById(workoutExercise.exerciseId);
   if (!dbExercise) return null;
 
   const isCardio = dbExercise.exerciseType === 'cardio';
+  const isBarbell = dbExercise.equipment === 'barbell';
+
+  const heaviestWeight = React.useMemo(() => {
+    return Math.max(...workoutExercise.sets.map(s => s.weight || 0));
+  }, [workoutExercise.sets]);
 
   const previousWorkoutEx = React.useMemo(() => {
     for (const hw of history) {
@@ -179,33 +248,46 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc }: ActiveExercise
     return null;
   }, [history, workoutExercise.exerciseId]);
 
-  const handleOptions = () => {
-    const options = [
-      { text: 'Cancel', style: 'cancel' as const },
-      { text: 'Remove from Workout', style: 'destructive' as const, onPress: () => removeExerciseFromActiveWorkout(workoutExercise.id) },
-    ];
+   const handleOptions = () => {
+     if (Platform.OS === 'web') {
+       const ok = window.confirm(`Remove ${dbExercise.name} from workout?`);
+       if (ok) removeExerciseFromActiveWorkout(workoutExercise.id);
+     } else {
+       const options: { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }[] = [
+         { text: 'Cancel', style: 'cancel' },
+         { text: 'Remove from Workout', style: 'destructive', onPress: () => removeExerciseFromActiveWorkout(workoutExercise.id) },
+       ];
 
-    if (!isCardio) {
-      options.splice(1, 0, { 
-        text: 'Plate Calculator', 
-        style: 'default' as const,
-        onPress: () => onOpenPlateCalc(workoutExercise.sets[0]?.weight) 
-      });
-    }
+       if (!isCardio) {
+         options.splice(1, 0, { 
+           text: 'Plate Calculator', 
+           style: 'default',
+           onPress: () => onOpenPlateCalc(workoutExercise.sets[0]?.weight) 
+         });
+       }
 
-    if (Platform.OS === 'web') {
-      const ok = window.confirm(`Remove ${dbExercise.name} from workout?`);
-      if (ok) removeExerciseFromActiveWorkout(workoutExercise.id);
-    } else {
-      Alert.alert('Exercise Options', dbExercise.name, options);
-    }
-  };
+       Alert.alert('Exercise Options', dbExercise.name, options);
+     }
+   };
 
   return (
-    <View style={styles.exerciseCard}>
+    <View style={[styles.exerciseCard, isActive && styles.exerciseCardActive]}>
       {/* Header */}
       <View style={styles.exerciseHeader}>
-        <Text style={styles.exerciseName}>{dbExercise.name}</Text>
+        <View style={styles.exerciseHeaderLeft}>
+          <Pressable onLongPress={drag} delayLongPress={100} style={styles.dragHandle}>
+            <Ionicons name="menu" size={20} color={colors.textTertiary} />
+          </Pressable>
+          <Text style={styles.exerciseName}>{dbExercise.name}</Text>
+          {previousWorkoutEx && (
+            <Pressable 
+              onPress={() => autoFillFromPrevious(workoutExercise.id, previousWorkoutEx)}
+              style={styles.autoFillButton}
+            >
+              <Ionicons name="copy-outline" size={18} color={colors.primary} />
+            </Pressable>
+          )}
+        </View>
         <Pressable onPress={handleOptions} style={styles.optionsButton}>
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.primary} />
         </Pressable>
@@ -223,7 +305,7 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc }: ActiveExercise
             </>
           ) : (
             <>
-              <Text style={styles.colHeaderLabel}>{userProfile.weightUnit}</Text>
+              <Text style={styles.colHeaderLabel}>Weight</Text>
               <Text style={styles.colHeaderLabel}>Reps</Text>
             </>
           )}
@@ -248,9 +330,14 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc }: ActiveExercise
       })}
 
       {/* Footer / Add Set */}
-      <Pressable onPress={() => addSet(workoutExercise.id)} style={styles.addSetButton}>
-        <Text style={styles.addSetText}>+ Add Set</Text>
-      </Pressable>
+      <View style={styles.exerciseFooter}>
+        <Pressable onPress={() => addSet(workoutExercise.id)} style={styles.addSetButton}>
+          <Text style={styles.addSetText}>+ Add Set</Text>
+        </Pressable>
+        {isBarbell && heaviestWeight > 0 && (
+          <PlateQuickView weight={heaviestWeight} />
+        )}
+      </View>
     </View>
   );
 }
@@ -258,6 +345,7 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc }: ActiveExercise
 // ─── Main Screen ───────────────────────────────────────────────────
 
 export default function ActiveWorkoutScreen() {
+  const insets = useSafeAreaInsets();
   const { templateId } = useLocalSearchParams<{ templateId?: string }>();
   const {
     activeWorkout,
@@ -268,6 +356,7 @@ export default function ActiveWorkoutScreen() {
     updateActiveWorkout,
     addExerciseToActiveWorkout,
     addHeartRateReading,
+    reorderExercises,
   } = useWorkoutStore();
   const { getTemplateById } = useTemplateStore();
   const { heartRate, connectedDevice } = useBLEStore();
@@ -278,20 +367,25 @@ export default function ActiveWorkoutScreen() {
   const [, setTick] = useState(0);
 
   // Initialize
+  // Initialize
   useEffect(() => {
     if (!activeWorkout) {
       if (templateId) {
         const template = getTemplateById(templateId);
         if (template) {
           startWorkoutFromTemplate(template);
+          startWorkoutForegroundService(template.name);
         } else {
           startEmptyWorkout(); // fallback
+          startWorkoutForegroundService('Empty Workout');
         }
       } else {
         startEmptyWorkout();
+        startWorkoutForegroundService('Quick Workout');
       }
     }
-  }, [activeWorkout, templateId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateId]); // Only start on mount if no active workout exists
 
   // Live Timer
   useEffect(() => {
@@ -303,9 +397,12 @@ export default function ActiveWorkoutScreen() {
     }
   }, [activeWorkout, recoveryMode.active]);
 
-  // HR Recording (every 5s)
+  // HR Recording (every 5s) and Notification Update
   useEffect(() => {
     if (activeWorkout && connectedDevice && heartRate > 0) {
+      // Update notification immediately when HR changes (throttled by OS/library)
+      startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', heartRate);
+
       const interval = setInterval(() => {
         const { rrIntervals, clearRRIntervals } = useBLEStore.getState();
         addHeartRateReading({
@@ -362,7 +459,7 @@ export default function ActiveWorkoutScreen() {
       const ok = window.confirm('Are you sure you want to discard this workout?');
       if (ok) {
         discardWorkout();
-        router.back();
+        router.replace('/(tabs)');
       }
     } else {
       Alert.alert('Cancel Workout', 'Are you sure you want to discard this workout?', [
@@ -372,69 +469,85 @@ export default function ActiveWorkoutScreen() {
           style: 'destructive',
           onPress: () => {
             discardWorkout();
-            router.back();
+            router.replace('/(tabs)');
           },
         },
       ]);
     }
   };
 
+  const handleMinimize = () => {
+    router.replace('/(tabs)');
+  };
+
   const timerDisplay = formatTime(Date.now() - activeWorkout.startedAt);
 
+  const renderItem = ({ item, drag, isActive }: RenderItemParams<WorkoutExercise>) => (
+    <ScaleDecorator>
+      <ActiveExerciseCard 
+        workoutExercise={item} 
+        onOpenPlateCalc={(weight) => setPlateCalc({ visible: true, initialWeight: weight })}
+        drag={drag}
+        isActive={isActive}
+      />
+    </ScaleDecorator>
+  );
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
+      {/* Top Header / Status Bar Replacement to avoid Notch overlap */}
+      <View style={[styles.topBar, { paddingTop: Math.max(insets.top, spacing.md) }]}>
+        <View style={styles.topBarLeft}>
+          <Pressable onPress={handleMinimize} style={styles.minimizeBtn}>
+            <Ionicons name="chevron-down" size={28} color={colors.primary} />
+          </Pressable>
+          <View style={styles.timerContainer}>
+            <Ionicons name="time" size={22} color={colors.primary} />
+            <Text style={styles.timerText}>{timerDisplay}</Text>
+          </View>
+          <LiveHeartRate />
+        </View>
+        <Button 
+          title="Finish" 
+          variant="primary" 
+          size="sm" 
+          onPress={handleFinish} 
+          style={styles.finishBtn} 
+        />
+      </View>
+
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
       >
-        {/* Top Floating Bar */}
-        <View style={styles.topBar}>
-          <View style={styles.topBarLeft}>
-            <Pressable onPress={handleCancel} style={styles.timerContainer}>
-              <Ionicons name="time-outline" size={20} color={colors.primary} />
-              <Text style={styles.timerText}>{timerDisplay}</Text>
-            </Pressable>
-            <LiveHeartRate />
-          </View>
-          <Button 
-            title="Finish" 
-            variant="primary" 
-            size="sm" 
-            onPress={handleFinish} 
-            style={styles.finishBtn} 
-          />
-        </View>
-
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          {/* Workout Name Header */}
-          <TextInput
-            style={styles.workoutNameInput}
-            value={activeWorkout.name}
-            onChangeText={(text) => updateActiveWorkout({ name: text })}
-            placeholder="Workout Name"
-            placeholderTextColor={colors.textTertiary}
-          />
-
-          {/* Exercises */}
-          <View style={styles.exercisesContainer}>
-            {activeWorkout.exercises.map((wkEx) => (
-              <ActiveExerciseCard 
-                key={wkEx.id} 
-                workoutExercise={wkEx} 
-                onOpenPlateCalc={(weight) => setPlateCalc({ visible: true, initialWeight: weight })}
-              />
-            ))}
-          </View>
-
-          {/* Add Exercise */}
-          <Button
-            title="Add Exercise"
-            variant="secondary"
-            icon={<Ionicons name="add" size={18} color={colors.primary} />}
-            onPress={() => setShowPicker(true)}
-            style={styles.globalAddButton}
-          />
-        </ScrollView>
+        <DraggableFlatList
+          data={activeWorkout.exercises}
+          onDragEnd={({ data }) => reorderExercises(data)}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListHeaderComponent={
+            <TextInput
+              style={styles.workoutNameInput}
+              value={activeWorkout.name}
+              onChangeText={(text) => updateActiveWorkout({ name: text })}
+              placeholder="Workout Name"
+              placeholderTextColor={colors.textTertiary}
+            />
+          }
+          ListFooterComponent={
+            <Button
+              title="Add Exercise"
+              variant="secondary"
+              icon={<Ionicons name="add" size={18} color={colors.primary} />}
+              onPress={() => setShowPicker(true)}
+              style={styles.globalAddButton}
+            />
+          }
+          contentContainerStyle={styles.content}
+          style={styles.list}
+          containerStyle={{ flex: 1 }}
+        />
       </KeyboardAvoidingView>
 
       <ExercisePickerModal
@@ -479,7 +592,7 @@ export default function ActiveWorkoutScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -496,8 +609,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.background,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.backgroundSecondary,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
     zIndex: 10,
@@ -505,23 +618,29 @@ const styles = StyleSheet.create({
   topBarLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
+  },
+  minimizeBtn: {
+    padding: spacing.xs,
+    marginLeft: -spacing.xs,
   },
   timerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    padding: spacing.xs,
+    paddingVertical: spacing.xs,
   },
   timerText: {
     ...textStyles.h4,
     color: colors.primary,
     fontVariant: ['tabular-nums'],
   },
-  finishBtn: {
-    paddingHorizontal: spacing.xl,
-  },
-  scroll: {
+   finishBtn: {
+     paddingHorizontal: spacing.xl,
+     backgroundColor: colors.primary,
+     borderRadius: spacing.md,
+   },
+  list: {
     flex: 1,
   },
   content: {
@@ -529,9 +648,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['7xl'],
   },
   workoutNameInput: {
-    ...textStyles.h1,
+    ...textStyles.h3,
     color: colors.textPrimary,
-    marginBottom: spacing['3xl'],
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   exercisesContainer: {
     gap: spacing.xl,
@@ -547,6 +667,16 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    marginBottom: spacing.xl,
+  },
+  exerciseCardActive: {
+    borderColor: colors.primary,
+    borderWidth: 1,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   exerciseHeader: {
     flexDirection: 'row',
@@ -555,9 +685,22 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     paddingHorizontal: spacing.xs,
   },
+  exerciseHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flex: 1,
+  },
+  dragHandle: {
+    padding: spacing.xs,
+  },
   exerciseName: {
     ...textStyles.h4,
     color: colors.primary,
+    flex: 1,
+  },
+  autoFillButton: {
+    padding: spacing.xs,
   },
   optionsButton: {
     padding: spacing.xs,
@@ -582,13 +725,14 @@ const styles = StyleSheet.create({
   },
   colHeaderInputs: {
     flexDirection: 'row',
-    width: 140,
+    flex: 2,
     justifyContent: 'space-around',
+    gap: spacing.xs,
   },
   colHeaderLabel: {
     ...textStyles.labelSmall,
     color: colors.textTertiary,
-    width: 60,
+    flex: 1,
     textAlign: 'center',
   },
   colHeaderCheck: {
@@ -614,36 +758,67 @@ const styles = StyleSheet.create({
     width: 32,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: spacing.xs,
   },
   setPrevious: {
     ...textStyles.bodySmall,
     color: colors.textTertiary,
-    flex: 1,
+    flex: 1.2,
     textAlign: 'center',
+    fontStyle: 'italic',
   },
   inputsBlock: {
     flexDirection: 'row',
-    width: 140,
+    flex: 2,
     justifyContent: 'space-around',
+    gap: spacing.xs,
   },
   inputContainer: {
     backgroundColor: colors.backgroundTertiary,
     borderRadius: borderRadius.md,
-    width: 60,
-    height: 36,
+    flex: 1,
+    height: 38,
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   weightInputContainer: {},
   cellInput: {
     flex: 1,
-    color: colors.textPrimary,
     ...textStyles.body,
+    fontWeight: '600',
     textAlign: 'center',
+    color: colors.textPrimary,
+  },
+  unitBadge: {
+    position: 'absolute',
+    top: -8,
+    right: -4,
+    backgroundColor: colors.backgroundTertiary,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  unitBadgeText: {
+    ...textStyles.labelSmall,
+    color: colors.primary,
+    fontSize: 9,
+    fontWeight: 'bold',
   },
   actionsContainer: {
-    flexDirection: 'row',
+    width: 60,
+    justifyContent: 'center',
     alignItems: 'center',
-    width: 64,
-    justifyContent: 'flex-end',
+  },
+  swipeDeleteAction: {
+    backgroundColor: colors.error,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 60,
+    marginVertical: 4,
+    borderRadius: borderRadius.lg,
   },
   deleteButton: {
     width: 28,
@@ -652,10 +827,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   checkboxContainer: {
-    width: 36,
-    height: 44,
+    padding: spacing.xs,
+  },
+  checkbox: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: colors.backgroundTertiary,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  checkboxActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   checkboxContainerCompleted: {},
   addSetButton: {
@@ -667,6 +853,11 @@ const styles = StyleSheet.create({
     ...textStyles.body,
     color: colors.primary,
     fontWeight: '600',
+  },
+  exerciseFooter: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginTop: spacing.xs,
   },
   recoveryOverlay: {
     flex: 1,

@@ -8,7 +8,7 @@ import Animated, {
   Easing
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, textStyles } from '@/constants/theme';
+import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { useBLEStore } from '@/stores/bleStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 

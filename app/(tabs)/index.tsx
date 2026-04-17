@@ -7,6 +7,12 @@ import { LineChart } from 'react-native-chart-kit';
 import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
+import MuscleFrequencyMap from '@/components/workout/MuscleFrequencyMap';
+import RecoveryCorrelationChart from '@/components/workout/RecoveryCorrelationChart';
+import WeightChart from '@/components/workout/WeightChart';
+import { useWeightStore } from '@/stores/weightStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { Alert, Platform } from 'react-native';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -20,6 +26,36 @@ function formatDuration(seconds: number) {
 export default function HomeScreen() {
   const { history, personalRecords } = useWorkoutStore();
   const { getExerciseById } = useExerciseStore();
+  const { weightHistory, addWeightLog } = useWeightStore();
+  const { userProfile } = useSettingsStore();
+
+  const handleLogWeight = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Log Weight',
+        `Enter your weight in ${userProfile.weightUnit}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Log', 
+            onPress: (val) => {
+              const num = parseFloat(val || '0');
+              if (num > 0) addWeightLog(num, userProfile.weightUnit);
+            }
+          },
+        ],
+        'plain-text',
+        '',
+        'decimal-pad'
+      );
+    } else {
+      const val = prompt(`Enter weight in ${userProfile.weightUnit}`);
+      if (val) {
+        const num = parseFloat(val);
+        if (num > 0) addWeightLog(num, userProfile.weightUnit);
+      }
+    }
+  };
 
   // Calculate overall stats
   const totalWorkouts = history.length;
@@ -109,7 +145,7 @@ export default function HomeScreen() {
     .slice(0, 3);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
@@ -126,6 +162,20 @@ export default function HomeScreen() {
             Start a new workout now
           </Text>
         </Pressable>
+
+        <View style={styles.weightSection}>
+          <View style={styles.sectionHeader}>
+            <Pressable onPress={() => router.push('/weight-history')} style={styles.weightHeaderLeft}>
+              <Text style={styles.sectionTitle}>Body Weight</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+            </Pressable>
+            <Pressable onPress={handleLogWeight} style={styles.logWeightButton}>
+              <Ionicons name="add" size={20} color={colors.primary} />
+              <Text style={styles.logWeightText}>Log Weight</Text>
+            </Pressable>
+          </View>
+          <WeightChart history={weightHistory} unit={userProfile.weightUnit} />
+        </View>
 
         {/* Physiology Section */}
         <Text style={styles.sectionTitle}>Readiness & Recovery</Text>
@@ -150,6 +200,13 @@ export default function HomeScreen() {
             <Text style={styles.statValue}>{sevenDayTrimp}</Text>
             <Text style={styles.statLabel}>7-Day Load</Text>
           </View>
+        </View>
+
+        <RecoveryCorrelationChart history={history} />
+
+        <Text style={styles.sectionTitle}>Muscle Group Frequency (7 Days)</Text>
+        <View style={{ marginBottom: spacing['3xl'] }}>
+          <MuscleFrequencyMap history={history} days={7} />
         </View>
 
         <Text style={styles.sectionTitle}>All Time Stats</Text>
@@ -266,6 +323,30 @@ const styles = StyleSheet.create({
   quickActionSubtitle: {
     ...textStyles.bodySmall,
     color: colors.backgroundSecondary,
+  },
+  weightSection: {
+    marginBottom: spacing['3xl'],
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  weightHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  logWeightButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  logWeightText: {
+    ...textStyles.bodySmall,
+    color: colors.primary,
+    fontWeight: '600',
   },
   sectionTitle: {
     ...textStyles.h4,

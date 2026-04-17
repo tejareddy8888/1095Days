@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, tabBar, typography } from '@/constants/theme';
 import { Platform, StyleSheet, View } from 'react-native';
+import ActiveWorkoutBanner from '@/components/workout/ActiveWorkoutBanner';
 
 type TabIconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -25,9 +26,11 @@ function TabBarIcon({ name, color, focused, isCenter }: TabBarIconProps) {
 
 export default function TabLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: tabBar.activeColor,
+    <View style={{ flex: 1 }}>
+      <ActiveWorkoutBanner />
+      <Tabs
+        screenOptions={{
+          tabBarActiveTintColor: tabBar.activeColor,
         tabBarInactiveTintColor: tabBar.inactiveColor,
         tabBarStyle: styles.tabBar,
         tabBarLabelStyle: styles.tabBarLabel,
@@ -103,6 +106,7 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }
 

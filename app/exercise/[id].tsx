@@ -31,10 +31,15 @@ function formatDate(timestamp: number) {
   }).format(new Date(timestamp));
 }
 
-function calculate1RM(weight: number, reps: number): number {
-  if (reps === 1) return weight;
-  if (reps > 12) return weight * (1 + reps / 30); // Epley formula for higher reps
-  return weight * (36 / (37 - reps)); // Brzycki formula
+function calculate1RM(weight: number, reps: number, rpe?: number): number {
+  if (weight <= 0 || reps <= 0) return 0;
+  if (reps === 1 && (!rpe || rpe >= 10)) return weight;
+  
+  // Adjust reps based on RPE (RPE 10 = 0 RIR, RPE 9 = 1 RIR, etc.)
+  const effectiveReps = reps + (10 - (rpe || 10));
+  
+  if (effectiveReps > 12) return weight * (1 + effectiveReps / 30); // Epley
+  return weight * (36 / (37 - effectiveReps)); // Brzycki
 }
 
 export default function ExerciseDetailScreen() {
@@ -100,7 +105,7 @@ export default function ExerciseDetailScreen() {
         return `${d.getMonth()+1}/${d.getDate()}`;
       }),
       datasets: [{
-        data: recent.map(h => Math.max(...h.exerciseData.sets.map(s => calculate1RM(s.weight || 0, s.reps || 0))))
+        data: recent.map(h => Math.max(...h.exerciseData.sets.map(s => calculate1RM(s.weight || 0, s.reps || 0, s.rpe))))
       }]
     };
   }, [exerciseHistory]);

@@ -2,9 +2,11 @@ import { Platform } from 'react-native';
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
 import { colors } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useBLEStore } from '@/stores/bleStore';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -18,9 +20,16 @@ if (Platform.OS !== 'web') {
 
 export default function RootLayout() {
   const { isOnboarded, hydrated } = useSettingsStore();
+  const { initialize } = useBLEStore();
   const segments = useSegments();
   const router = useRouter();
   const navigationState = useRootNavigationState();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      initialize();
+    }
+  }, [initialize]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -55,7 +64,7 @@ export default function RootLayout() {
   }, [isOnboarded, hydrated, segments, navigationState?.key]);
 
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -69,9 +78,8 @@ export default function RootLayout() {
         <Stack.Screen 
           name="active-workout" 
           options={{ 
-            presentation: 'fullScreenModal',
             animation: 'slide_from_bottom',
-            gestureEnabled: false,
+            gestureEnabled: true,
           }} 
         />
         <Stack.Screen
@@ -79,6 +87,6 @@ export default function RootLayout() {
           options={{ title: 'Not Found', headerShown: true }}
         />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

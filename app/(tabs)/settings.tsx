@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useWorkoutStore } from '@/stores/workoutStore';
 import { useBLEStore } from '@/stores/bleStore';
 import { WeightUnit, DistanceUnit } from '@/types';
 import BleScannerModal from '@/components/ble/BleScannerModal';
+import { requestHealthKitPermissions, syncWeightHistoryToHealthKit, syncWorkoutHistoryToHealthKit } from '@/utils/healthKit';
+import { scheduleWeightReminder, cancelWeightReminder } from '@/utils/notifications';
+import { useWeightStore } from '@/stores/weightStore';
 
 interface SettingsRowProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -39,8 +43,55 @@ function SettingsRow({ icon, label, value, showChevron = true, onPress, color = 
 
 export default function SettingsScreen() {
   const { userProfile, updateProfile } = useSettingsStore();
-  const { connectedDevice, status, batteryLevel, disconnect } = useBLEStore();
+  const { 
+    connectedDevice, 
+    lastConnectedDeviceId, 
+    status, 
+    batteryLevel, 
+    disconnect, 
+    forgetDevice, 
+    autoConnect 
+  } = useBLEStore();
+  const { history } = useWorkoutStore();
+  const { weightHistory } = useWeightStore();
   const [showScanner, setShowScanner] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleSyncHealthKit = async () => {
+    if (isSyncing) return;
+    
+    setIsSyncing(true);
+    try {
+      const workoutCount = await syncWorkoutHistoryToHealthKit(history);
+      const weightCount = await syncWeightHistoryToHealthKit(weightHistory);
+      
+      Alert.alert(
+        'Sync Complete', 
+        `Successfully synced ${workoutCount} workouts and ${weightCount} weight logs to Apple Health.`
+      );
+    } catch (error: any) {
+      Alert.alert('Sync Failed', error.message);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    if (history.length === 0) {
+      Alert.alert('No Data', 'You have no workouts to export yet.');
+      return;
+    }
+    
+    try {
+      const data = JSON.stringify(history, null, 2);
+      await Share.share({
+        message: data,
+        title: 'Workout Data Export',
+      });
+    } catch (error: any) {
+      Alert.alert('Export Failed', error.message);
+    }
+  };
 
   const handleUpdateRestTimer = () => {
     if (Platform.OS === 'ios') {
@@ -197,7 +248,26 @@ export default function SettingsScreen() {
         `Device: ${connectedDevice.name}\nBattery: ${batteryLevel}%`,
         [
           { text: 'Close', style: 'cancel' },
-          { text: 'Disconnect', style: 'destructive', onPress: () => disconnect() },
+          { 
+            text: 'Forget Device', 
+            style: 'destructive', 
+            onPress: () => {
+              forgetDevice();
+              disconnect();
+            } 
+          },
+          { text: 'Disconnect', style: 'default', onPress: () => disconnect() },
+        ]
+      );
+    } else if (lastConnectedDeviceId) {
+      Alert.alert(
+        'Polar H10 Remembered',
+        `Device ID: ${lastConnectedDeviceId}\nStatus: ${status}`,
+        [
+          { text: 'Close', style: 'cancel' },
+          { text: 'Forget Device', style: 'destructive', onPress: () => forgetDevice() },
+          { text: 'Reconnect', style: 'default', onPress: () => autoConnect() },
+          { text: 'Scan New', style: 'default', onPress: () => setShowScanner(true) },
         ]
       );
     } else {
@@ -205,8 +275,68 @@ export default function SettingsScreen() {
     }
   };
 
+  const toggleHealthKit = async () => {
+    if (userProfile.healthKitEnabled) {
+      updateProfile({ healthKitEnabled: false });
+    } else {
+      const granted = await requestHealthKitPermissions();
+      if (granted) {
+        updateProfile({ healthKitEnabled: true });
+        Alert.alert('HealthKit Enabled', 'Workouts and weight will now sync to Apple Health.');
+      } else {
+        Alert.alert('Permission Denied', 'Please enable HealthKit permissions in iOS Settings > Health.');
+      }
+    }
+  };
+
+  const toggleWeightReminder = () => {
+    const nextValue = !userProfile.weightReminderEnabled;
+    updateProfile({ weightReminderEnabled: nextValue });
+    
+    if (nextValue) {
+      scheduleWeightReminder(userProfile.weightReminderTime || '08:00');
+    } else {
+      cancelWeightReminder();
+    }
+  };
+
+  const handleUpdateReminderTime = () => {
+    if (Platform.OS === 'ios') {
+      Alert.prompt(
+        'Reminder Time',
+        'Enter time in HH:mm format (24h)',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Save', 
+            onPress: (val) => {
+              if (val && /^([01]\d|2[0-3]):([0-5]\d)$/.test(val)) {
+                updateProfile({ weightReminderTime: val });
+                if (userProfile.weightReminderEnabled) {
+                  scheduleWeightReminder(val);
+                }
+              } else {
+                Alert.alert('Invalid Time', 'Please use HH:mm format.');
+              }
+            }
+          },
+        ],
+        'plain-text',
+        userProfile.weightReminderTime || '08:00'
+      );
+    } else {
+      const val = prompt('Enter reminder time (HH:mm)', userProfile.weightReminderTime || '08:00');
+      if (val && /^([01]\d|2[0-3]):([0-5]\d)$/.test(val)) {
+        updateProfile({ weightReminderTime: val });
+        if (userProfile.weightReminderEnabled) {
+          scheduleWeightReminder(val);
+        }
+      }
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
@@ -266,6 +396,16 @@ export default function SettingsScreen() {
           />
         </View>
 
+        {/* Export Section */}
+        <Text style={styles.sectionLabel}>Data & Export</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="download-outline" 
+            label="Export Workouts (JSON)" 
+            onPress={handleExportData}
+          />
+        </View>
+
         {/* Workout Section */}
         <Text style={styles.sectionLabel}>Workout Defaults</Text>
         <View style={styles.section}>
@@ -293,16 +433,49 @@ export default function SettingsScreen() {
           />
         </View>
 
-        {/* Polar H10 Section */}
+        {/* Hardware Section */}
         <Text style={styles.sectionLabel}>Hardware</Text>
         <View style={styles.section}>
           <SettingsRow 
             icon="bluetooth-outline" 
             label="Connect Polar H10" 
-            value={connectedDevice ? 'Connected' : 'Disconnected'} 
-            color={connectedDevice ? colors.primary : colors.textTertiary}
+            value={connectedDevice ? 'Connected' : (lastConnectedDeviceId ? 'Remembered' : 'Disconnected')} 
+            color={connectedDevice ? colors.primary : (lastConnectedDeviceId ? colors.secondary : colors.textTertiary)}
             onPress={handleBlePress}
           />
+        </View>
+
+        {/* Reminders & Integrations Section */}
+        <Text style={styles.sectionLabel}>Reminders & Integrations</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="notifications-outline" 
+            label="Daily Weigh-in Reminder" 
+            value={userProfile.weightReminderEnabled ? 'On' : 'Off'} 
+            onPress={toggleWeightReminder}
+          />
+          {userProfile.weightReminderEnabled && (
+            <SettingsRow 
+              icon="time-outline" 
+              label="Reminder Time" 
+              value={userProfile.weightReminderTime || '08:00'} 
+              onPress={handleUpdateReminderTime}
+            />
+          )}
+          <SettingsRow 
+            icon="heart-outline" 
+            label="Apple Health Sync" 
+            value={userProfile.healthKitEnabled ? 'Connected' : 'Disconnected'} 
+            onPress={toggleHealthKit}
+          />
+          {userProfile.healthKitEnabled && (
+            <SettingsRow 
+              icon="sync-outline" 
+              label={isSyncing ? "Syncing..." : "Sync All Past Data"} 
+              onPress={handleSyncHealthKit}
+              showChevron={!isSyncing}
+            />
+          )}
         </View>
 
         {/* About */}

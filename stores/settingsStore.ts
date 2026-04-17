@@ -18,6 +18,9 @@ const DEFAULT_PROFILE: UserProfile = {
   distanceUnit: 'km',
   restTimerDefault: 90, // general default
   barWeight: 20, // kg
+  healthKitEnabled: false,
+  weightReminderEnabled: false,
+  weightReminderTime: '08:00',
 };
 
 export const useSettingsStore = create<SettingsStore>()(

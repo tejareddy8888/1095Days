@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "1095 Days",
+    "name": "Days 1095",
     "slug": "fitness-tracker",
-    "version": "1.0.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon-v2.png",
     "scheme": "fitnesstracker",
@@ -15,7 +15,12 @@
         "UIBackgroundModes": [
           "bluetooth-central"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSHealthShareUsageDescription": "This app needs access to your health data to sync workouts, heart rate, and calories burned to Apple Health.",
+        "NSHealthUpdateUsageDescription": "This app needs to update your health data in Apple Health with workout and fitness information."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "android": {
@@ -27,7 +32,10 @@
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_HEALTH",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -39,6 +47,16 @@
       "expo-router",
       "expo-font",
       "expo-dev-client",
+      "./plugins/withNotifeeForegroundService",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 34
+          }
+        }
+      ],
       [
         "@sfourdrinier/react-native-ble-plx",
         {

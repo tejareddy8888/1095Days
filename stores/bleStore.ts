@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, PermissionsAndroid } from 'react-native';
 import type { Device, BleError, Characteristic } from '@sfourdrinier/react-native-ble-plx';
 
@@ -27,6 +29,7 @@ const BATTERY_CHARACTERISTIC_UUID = '2a19';
 interface BLEState {
   manager: BleManager | null;
   connectedDevice: Device | null;
+  lastConnectedDeviceId: string | null;
   isScanning: boolean;
   discoveredDevices: Device[];
   heartRate: number;
@@ -40,190 +43,272 @@ interface BLEState {
   initialize: () => void;
   startScan: () => Promise<void>;
   stopScan: () => void;
-  connectToDevice: (device: Device) => Promise<void>;
+  connectToDevice: (device: Device | string) => Promise<void>;
   disconnect: () => Promise<void>;
+  forgetDevice: () => void;
   clearRRIntervals: () => void;
+  setupMonitoring: (device: Device) => Promise<void>;
+  autoConnect: () => Promise<void>;
 }
 
-export const useBLEStore = create<BLEState>((set, get) => ({
-  manager: null,
-  connectedDevice: null,
-  isScanning: false,
-  discoveredDevices: [],
-  heartRate: 0,
-  rrIntervals: [],
-  batteryLevel: 0,
-  status: 'disconnected',
-  error: null,
-  bluetoothState: 'Unknown',
+export const useBLEStore = create<BLEState>()(
+  persist(
+    (set, get) => ({
+      manager: null,
+      connectedDevice: null,
+      lastConnectedDeviceId: null,
+      isScanning: false,
+      discoveredDevices: [],
+      heartRate: 0,
+      rrIntervals: [],
+      batteryLevel: 0,
+      status: 'disconnected',
+      error: null,
+      bluetoothState: 'Unknown',
 
-  initialize: () => {
-    if (get().manager) return;
-    if (!BleManager) {
-      console.warn('BleManager is not available in this environment');
-      return;
-    }
-    
-    try {
-      const manager = new BleManager();
-      if (LogLevel) {
-        manager.setLogLevel(LogLevel.Verbose);
-      }
-      set({ manager });
+      setupMonitoring: async (device: Device) => {
+        const { manager } = get();
+        if (!manager) return;
 
-      // Monitor Bluetooth State
-      manager.onStateChange((state: any) => {
-        console.log('Bluetooth state change:', state);
-        set({ bluetoothState: state });
-        if (state === 'PoweredOn' && get().status === 'disconnected') {
-           // We could auto-scan here, but we let startScan handle it.
-        }
-      }, true);
-    } catch (error) {
-      console.warn('Failed to initialize BleManager.', error);
-    }
-  },
+        try {
+          await device.discoverAllServicesAndCharacteristics();
+          
+          // Subscribe to Heart Rate
+          device.monitorCharacteristicForService(
+            HR_SERVICE_UUID,
+            HR_CHARACTERISTIC_UUID,
+            (error, characteristic) => {
+              if (error) {
+                console.log('HR Monitor Error:', error);
+                // If we get an error, it might be a disconnection
+                if (error.errorCode === 201) { // Device disconnected
+                   set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
+                }
+                return;
+              }
+              if (characteristic?.value) {
+                const decoded = decodeHeartRate(characteristic.value);
+                set((state) => ({ 
+                  heartRate: decoded.hr,
+                  rrIntervals: decoded.rrIntervals.length > 0 
+                    ? [...state.rrIntervals, ...decoded.rrIntervals].slice(-100) 
+                    : state.rrIntervals
+                }));
+              }
+            }
+          );
 
-  clearRRIntervals: () => {
-    set({ rrIntervals: [] });
-  },
-
-  startScan: async () => {
-    const { manager, isScanning } = get();
-    if (!manager || isScanning) return;
-
-    // Permissions check for Android
-    if (Platform.OS === 'android') {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-      );
-      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-        set({ error: 'Location permission denied' });
-        return;
-      }
-    }
-
-    // Wait for PoweredOn state before scanning
-    let state = await manager.state();
-    if (state !== 'PoweredOn') {
-      console.log(`Bluetooth not ready (State: ${state}). Waiting for PoweredOn...`);
-      // wait a bit for it to turn on (common on iOS right after init)
-      await new Promise<void>((resolve) => {
-        const sub = manager.onStateChange((newState: any) => {
-          if (newState === 'PoweredOn') {
-            sub.remove();
-            resolve();
+          // Read Battery Level once
+          try {
+            const battChar = await device.readCharacteristicForService(
+              BATTERY_SERVICE_UUID,
+              BATTERY_CHARACTERISTIC_UUID
+            );
+            if (battChar?.value) {
+              const battery = Buffer.from(battChar.value, 'base64').readUInt8(0);
+              set({ batteryLevel: battery });
+            }
+          } catch (e) {
+            console.log('Battery Read Error:', e);
           }
-        }, true);
-        // Timeout after 3 seconds
-        setTimeout(() => {
-          sub.remove();
-          resolve();
-        }, 3000);
-      });
-      state = await manager.state();
-      if (state !== 'PoweredOn') {
-        set({ error: `Bluetooth is not ready (State: ${state}). Please ensure Bluetooth is enabled.` });
-        return;
-      }
-    }
 
-    set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
-
-    // Scanning with 180d filter to capture all HR monitors securely
-    manager.startDeviceScan([HR_SERVICE_UUID], null, (error, device) => {
-      if (error) {
-        console.error('Scan Error:', error);
-        set({ error: error.message, isScanning: false, status: 'disconnected' });
-        return;
-      }
-
-      if (device) {
-        const { discoveredDevices } = get();
-        if (!discoveredDevices.find((d) => d.id === device.id)) {
-          set({ discoveredDevices: [...discoveredDevices, device] });
+          // Monitor disconnection
+          manager.onDeviceDisconnected(device.id, () => {
+            console.log('Device disconnected naturally');
+            set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
+          });
+        } catch (error) {
+          console.error('Failed to setup monitoring:', error);
         }
-      }
-    });
+      },
 
-    // Auto-stop scan after 15 seconds
-    setTimeout(() => {
-      get().stopScan();
-    }, 15000);
-  },
+      initialize: () => {
+        if (get().manager) return;
+        if (!BleManager) {
+          console.warn('BleManager is not available in this environment');
+          return;
+        }
+        
+        try {
+          // Add State Restoration for iOS to survive being killed by the OS in the background.
+          const manager = new BleManager({
+            restoreStateIdentifier: 'FitnessTrackerRestorationId',
+            restoreStateFunction: (restoredState: any) => {
+              if (restoredState == null) {
+                console.log('BLE restoration: No state to restore');
+              } else {
+                console.log('BLE restoration: Restored state found', restoredState.connectedPeripherals.length, 'devices');
+                const restoredDevice = restoredState.connectedPeripherals[0];
+                if (restoredDevice) {
+                  set({ connectedDevice: restoredDevice, status: 'connected', lastConnectedDeviceId: restoredDevice.id });
+                  // We need to re-monitor characteristics if we were restored
+                  get().setupMonitoring(restoredDevice);
+                }
+              }
+            },
+          });
+          if (LogLevel) {
+            manager.setLogLevel(LogLevel.Verbose);
+          }
+          set({ manager });
 
-  stopScan: () => {
-    const { manager } = get();
-    manager?.stopDeviceScan();
-    set({ isScanning: false, status: get().connectedDevice ? 'connected' : 'disconnected' });
-  },
+          // Monitor Bluetooth State
+          manager.onStateChange((state: any) => {
+            console.log('Bluetooth state change:', state);
+            set({ bluetoothState: state });
+            if (state === 'PoweredOn') {
+               // Auto-connect if we have a saved device
+               get().autoConnect();
+            }
+          }, true);
+        } catch (error) {
+          console.warn('Failed to initialize BleManager.', error);
+        }
+      },
 
-  connectToDevice: async (device: Device) => {
-    const { manager } = get();
-    if (!manager) return;
+      autoConnect: async () => {
+        const { manager, lastConnectedDeviceId, status, connectedDevice } = get();
+        if (!manager || !lastConnectedDeviceId || status === 'connected' || connectedDevice) return;
 
-    try {
-      get().stopScan();
-      set({ status: 'connecting', error: null });
-
-      const connectedDevice = await manager.connectToDevice(device.id);
-      await connectedDevice.discoverAllServicesAndCharacteristics();
-
-      set({ connectedDevice, status: 'connected' });
-
-      // Subscribe to Heart Rate
-      connectedDevice.monitorCharacteristicForService(
-        HR_SERVICE_UUID,
-        HR_CHARACTERISTIC_UUID,
-        (error, characteristic) => {
-          if (error) {
-            console.log('HR Monitor Error:', error);
+        console.log('Attempting auto-connect to:', lastConnectedDeviceId);
+        
+        try {
+          // Check if already connected by OS
+          const connectedDevices = await manager.connectedDevices([HR_SERVICE_UUID]);
+          const alreadyConnected = connectedDevices.find(d => d.id === lastConnectedDeviceId);
+          
+          if (alreadyConnected) {
+            console.log('Device already connected by OS, setting up monitoring');
+            set({ connectedDevice: alreadyConnected, status: 'connected' });
+            await get().setupMonitoring(alreadyConnected);
             return;
           }
-          if (characteristic?.value) {
-            const decoded = decodeHeartRate(characteristic.value);
-            set((state) => ({ 
-              heartRate: decoded.hr,
-              rrIntervals: decoded.rrIntervals.length > 0 
-                ? [...state.rrIntervals, ...decoded.rrIntervals].slice(-100) // keep last 100 RR intervals for HRV calculation
-                : state.rrIntervals
-            }));
+
+          // Try to connect directly if device is known to OS
+          set({ status: 'connecting' });
+          const device = await manager.connectToDevice(lastConnectedDeviceId);
+          set({ connectedDevice: device, status: 'connected' });
+          await get().setupMonitoring(device);
+        } catch (error) {
+          console.log('Auto-connect failed (device probably not in range):', error);
+          set({ status: 'disconnected' });
+        }
+      },
+
+      forgetDevice: () => {
+        set({ lastConnectedDeviceId: null });
+      },
+
+      clearRRIntervals: () => {
+        set({ rrIntervals: [] });
+      },
+
+      startScan: async () => {
+        const { manager, isScanning } = get();
+        if (!manager || isScanning) return;
+
+        // Permissions check for Android
+        if (Platform.OS === 'android') {
+          const granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+          );
+          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+            set({ error: 'Location permission denied' });
+            return;
           }
         }
-      );
 
-      // Read Battery Level once
-      try {
-        const battChar = await connectedDevice.readCharacteristicForService(
-          BATTERY_SERVICE_UUID,
-          BATTERY_CHARACTERISTIC_UUID
-        );
-        if (battChar?.value) {
-          const battery = Buffer.from(battChar.value, 'base64').readUInt8(0);
-          set({ batteryLevel: battery });
+        // Wait for PoweredOn state before scanning
+        let state = await manager.state();
+        if (state !== 'PoweredOn') {
+          console.log(`Bluetooth not ready (State: ${state}). Waiting for PoweredOn...`);
+          // wait a bit for it to turn on (common on iOS right after init)
+          await new Promise<void>((resolve) => {
+            const sub = manager.onStateChange((newState: any) => {
+              if (newState === 'PoweredOn') {
+                sub.remove();
+                resolve();
+              }
+            }, true);
+            // Timeout after 3 seconds
+            setTimeout(() => {
+              sub.remove();
+              resolve();
+            }, 3000);
+          });
+          state = await manager.state();
+          if (state !== 'PoweredOn') {
+            set({ error: `Bluetooth is not ready (State: ${state}). Please ensure Bluetooth is enabled.` });
+            return;
+          }
         }
-      } catch (e) {
-        console.log('Battery Read Error:', e);
-      }
 
-      // Monitor disconnection
-      manager.onDeviceDisconnected(device.id, () => {
-        set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
-      });
+        set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
 
-    } catch (e: any) {
-      set({ error: e.message, status: 'disconnected' });
+        // Scanning with 180d filter to capture all HR monitors securely
+        manager.startDeviceScan([HR_SERVICE_UUID], null, (error, device) => {
+          if (error) {
+            console.error('Scan Error:', error);
+            set({ error: error.message, isScanning: false, status: 'disconnected' });
+            return;
+          }
+
+          if (device) {
+            const { discoveredDevices } = get();
+            if (!discoveredDevices.find((d) => d.id === device.id)) {
+              set({ discoveredDevices: [...discoveredDevices, device] });
+            }
+          }
+        });
+
+        // Auto-stop scan after 15 seconds
+        setTimeout(() => {
+          get().stopScan();
+        }, 15000);
+      },
+
+      stopScan: () => {
+        const { manager } = get();
+        manager?.stopDeviceScan();
+        set({ isScanning: false, status: get().connectedDevice ? 'connected' : 'disconnected' });
+      },
+
+      connectToDevice: async (deviceOrId: Device | string) => {
+        const { manager } = get();
+        if (!manager) return;
+
+        try {
+          get().stopScan();
+          set({ status: 'connecting', error: null });
+
+          const id = typeof deviceOrId === 'string' ? deviceOrId : deviceOrId.id;
+          const connectedDevice = await manager.connectToDevice(id);
+          set({ connectedDevice, status: 'connected', lastConnectedDeviceId: id });
+
+          // Setup monitoring (discover services and monitor heart rate)
+          await get().setupMonitoring(connectedDevice);
+
+        } catch (e: any) {
+          set({ error: e.message, status: 'disconnected' });
+        }
+      },
+
+      disconnect: async () => {
+        const { connectedDevice } = get();
+        if (connectedDevice) {
+          await connectedDevice.cancelConnection();
+          set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
+        }
+      },
+    }),
+    {
+      name: 'ble-store',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({ lastConnectedDeviceId: state.lastConnectedDeviceId }),
     }
-  },
+  )
+);
 
-  disconnect: async () => {
-    const { connectedDevice } = get();
-    if (connectedDevice) {
-      await connectedDevice.cancelConnection();
-      set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
-    }
-  },
-}));
 
 /**
  * Decodes the Heart Rate Measurement characteristic value.

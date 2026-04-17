@@ -78,12 +78,11 @@ export interface Exercise {
 
 // ─── Unit Types ────────────────────────────────────────────────────
 
-export type WeightUnit = 'kg' | 'lbs' | 'machine';
+export type WeightUnit = 'kg' | 'lbs' | 'machine' | 'custom';
 
 export type DistanceUnit = 'km' | 'mi';
 
 // ─── User Profile ──────────────────────────────────────────────────
-
 export interface UserProfile {
   name?: string;
   age?: number;
@@ -96,21 +95,39 @@ export interface UserProfile {
   barWeight: number; // kg
   restingHeartRate?: number;
   maxHeartRate?: number;
+  healthKitEnabled?: boolean;
+  weightReminderEnabled?: boolean;
+  weightReminderTime?: string; // HH:mm
+}
+
+// ─── Weight Tracking Types ─────────────────────────────────────────
+
+export interface WeightLog {
+  id: string;
+  weight: number;
+  unit: WeightUnit;
+  date: number;
 }
 
 // ─── Workout Types (placeholders for Phase 3) ──────────────────────
+
+export type SetType = 'normal' | 'warmup' | 'dropset' | 'failure' | 'myoreps' | 'topset';
 
 export interface WorkoutSet {
   id: string;
   setNumber: number;
   reps?: number;
   weight?: number;
+  weightString?: string; // For 'custom' weight type
+  weightUnit?: WeightUnit; // Per-set unit override
   duration?: number; // seconds
   distance?: number; // in user's preferred unit
   completed: boolean;
   isWarmup: boolean;
+  type?: SetType;
   restTime?: number; // seconds
   timestamp?: number;
+  rir?: number; // Reps in Reserve
 }
 
 export interface WorkoutExercise {
@@ -130,7 +147,6 @@ export interface Workout {
   duration?: number; // seconds
   exercises: WorkoutExercise[];
   notes?: string;
-  rpe?: number; // 1-10
   heartRateReadings?: HeartRateReading[];
   calories?: number;
   trimp?: number;
