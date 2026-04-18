@@ -1,19 +1,20 @@
 import HealthKit from 'react-native-health';
 import { Platform } from 'react-native';
 import { Workout, HeartRateReading } from '@/types';
-import { HealthActivity, HealthPermission, HealthUnit } from 'react-native-health';
+import { HealthActivity, HealthPermission } from 'react-native-health';
 
 /**
- * Wrapper to convert callback-based HealthKit methods to Promises
- * Fixed to handle the specific callback signatures
+ * Wrapper to convert callback-based HealthKit methods to Promises.
+ * Using 'any' for the result type to avoid strict matching issues with the library's
+ * inconsistent callback signatures across different methods.
  */
-const callHealthKitMethod = <T>(method: any, options: any): Promise<T> => {
+const callHealthKitMethod = (method: any, options: any): Promise<any> => {
   return new Promise((resolve, reject) => {
-    method(options, (error: string, result: T) => {
+    method(options, (error: string, result: any) => {
       if (error) {
         reject(new Error(error));
       } else {
-        resolve(result as T);
+        resolve(result);
       }
     });
   });
@@ -84,6 +85,7 @@ export const saveWorkoutToHealthKit = async (
       ? new Date(workout.completedAt) 
       : new Date(Date.now());
 
+    // Use FunctionalStrengthTraining as a default for gym workouts
     const workoutType = HealthActivity.FunctionalStrengthTraining;
 
     const workoutData = {
@@ -91,37 +93,19 @@ export const saveWorkoutToHealthKit = async (
       endDate: endDate.toISOString(),
       type: workoutType,
       energyBurned: workout.calories || 0,
+      energyBurnedUnit: 'kilocalorie',
       metadata: {
         source: 'FitnessTrackerApp',
         notes: workout.notes || '',
       },
     };
 
-    await callHealthKitMethod<any>(HealthKit.saveWorkout, workoutData);
+    // saveWorkout automatically handles energyBurned and creates the workout entry
+    await callHealthKitMethod(HealthKit.saveWorkout, workoutData);
 
-    // Also save as a separate sample for the activity chart in Health app
-    if (workout.calories !== undefined && workout.calories > 0) {
-      await callHealthKitMethod<any>((HealthKit as any).saveQuantitySample, {
-        type: 'ActiveEnergyBurned',
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        quantity: workout.calories,
-        unit: HealthUnit.kilocalorie,
-      });
-    }
-
+    // Save individual heart rate samples collected during the workout
     if (workout.heartRateReadings && workout.heartRateReadings.length > 0) {
       await saveHeartRateSamplesInBatches(workout.heartRateReadings);
-    }
-
-    if (workout.hrvRMSSD !== undefined && workout.hrvRMSSD > 0) {
-      await callHealthKitMethod<any>((HealthKit as any).saveQuantitySample, {
-        type: 'HeartRateVariability',
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        quantity: workout.hrvRMSSD / 1000,
-        unit: HealthUnit.second,
-      });
     }
 
     return true;
@@ -132,7 +116,7 @@ export const saveWorkoutToHealthKit = async (
 };
 
 /**
- * Save heart rate samples in batches efficiently
+ * Save heart rate samples in batches efficiently using the dedicated method.
  */
 const saveHeartRateSamplesInBatches = async (
   readings: HeartRateReading[]
@@ -140,14 +124,12 @@ const saveHeartRateSamplesInBatches = async (
   const batchSize = 50;
   for (let i = 0; i < readings.length; i += batchSize) {
     const batch = readings.slice(i, i + batchSize);
+    // Use the native saveHeartRateSample method
     await Promise.all(
       batch.map((reading) => 
-        callHealthKitMethod<any>((HealthKit as any).saveQuantitySample, {
-          type: 'HeartRate',
-          startDate: new Date(reading.timestamp).toISOString(),
-          endDate: new Date(reading.timestamp).toISOString(),
-          quantity: reading.hr,
-          unit: HealthUnit.count,
+        callHealthKitMethod(HealthKit.saveHeartRateSample, {
+          value: reading.hr,
+          date: new Date(reading.timestamp).toISOString(),
         })
       )
     );
@@ -168,14 +150,15 @@ export const saveWeightToHealthKit = async (
     const hasPermissions = await requestHealthKitPermissions();
     if (!hasPermissions) return false;
 
+    // Both 'kg' and 'pound' are valid strings accepted by the native implementation.
     const options = {
       value: weight,
-      unit: unit === 'kg' ? 'kg' : HealthUnit.pound,
+      unit: unit === 'kg' ? 'kg' : 'pound',
       startDate: new Date(date).toISOString(),
       endDate: new Date(date).toISOString(),
     };
 
-    await callHealthKitMethod<any>(HealthKit.saveWeight, options);
+    await callHealthKitMethod(HealthKit.saveWeight, options);
     return true;
   } catch (error) {
     console.error('Error saving weight to HealthKit:', error);
