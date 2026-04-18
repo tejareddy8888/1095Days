@@ -30,7 +30,7 @@ export default function ActiveWorkoutBanner() {
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const elapsed = Date.now() - activeWorkout.startedAt;
+  const elapsed = Date.now() - activeWorkout.startedAt - (activeWorkout.totalPausedDuration || 0);
 
   return (
     <Pressable 

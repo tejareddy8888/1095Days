@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
-import { useEffect } from 'react';
+import { Platform, AppState } from 'react-native';
+import { useEffect, useRef } from 'react';
 import { Stack, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import { colors } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useBLEStore } from '@/stores/bleStore';
+import { useWorkoutStore } from '@/stores/workoutStore';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -21,15 +22,36 @@ if (Platform.OS !== 'web') {
 export default function RootLayout() {
   const { isOnboarded, hydrated } = useSettingsStore();
   const { initialize } = useBLEStore();
+  const { pauseWorkout, activeWorkout } = useWorkoutStore();
   const segments = useSegments();
   const router = useRouter();
   const navigationState = useRootNavigationState();
+  const appState = useRef(AppState.currentState);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
       initialize();
     }
   }, [initialize]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (
+        appState.current.match(/active/) &&
+        nextAppState.match(/inactive|background/)
+      ) {
+        // App is going into the background or inactive (e.g., closing/killing)
+        if (useWorkoutStore.getState().activeWorkout) {
+          pauseWorkout();
+        }
+      }
+      appState.current = nextAppState;
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [pauseWorkout]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;

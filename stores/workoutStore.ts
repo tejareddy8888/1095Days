@@ -16,6 +16,7 @@ import { saveWorkoutToHealthKit } from '@/utils/healthKit';
 interface WorkoutStore {
   activeWorkout: Workout | null;
   history: Workout[];
+  draftWorkouts: Workout[];
   personalRecords: PersonalRecord[];
   hydrated: boolean;
 
@@ -34,6 +35,9 @@ interface WorkoutStore {
   autoFillFromPrevious: (workoutExerciseId: string, previousExercise: WorkoutExercise) => void;
   addSet: (workoutExerciseId: string) => void;
   removeSet: (workoutExerciseId: string, setId: string) => void;
+  pauseWorkout: () => void;
+  resumeWorkout: (workoutId: string) => void;
+  discardDraft: (workoutId: string) => void;
   finishWorkout: () => string | undefined;
   discardWorkout: () => void;
   updateHistoryWorkout: (workoutId: string, updates: Partial<Workout>) => void;
@@ -54,6 +58,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
     (set, get) => ({
       activeWorkout: null,
       history: [],
+      draftWorkouts: [],
       personalRecords: [],
       hydrated: false,
       restTimerEnd: null,
@@ -298,6 +303,63 @@ export const useWorkoutStore = create<WorkoutStore>()(
         });
       },
 
+      pauseWorkout: () => {
+        const { activeWorkout, draftWorkouts } = get();
+        if (!activeWorkout) return;
+
+        const pausedWorkout: Workout = {
+          ...activeWorkout,
+          isDraft: true,
+          pausedAt: Date.now(),
+        };
+
+        set({
+          activeWorkout: null,
+          draftWorkouts: [pausedWorkout, ...draftWorkouts],
+          restTimerEnd: null,
+          restTimerDuration: null,
+        });
+
+        stopWorkoutForegroundService().catch(console.error);
+      },
+
+      resumeWorkout: (workoutId) => {
+        const { draftWorkouts, activeWorkout } = get();
+        const workoutToResume = draftWorkouts.find(w => w.id === workoutId);
+        
+        if (!workoutToResume) return;
+
+        // If there's already an active workout, pause it first
+        if (activeWorkout) {
+          get().pauseWorkout();
+        }
+
+        const now = Date.now();
+        const pausedDuration = workoutToResume.pausedAt 
+          ? now - workoutToResume.pausedAt 
+          : 0;
+
+        const resumedWorkout: Workout = {
+          ...workoutToResume,
+          isDraft: false,
+          pausedAt: undefined,
+          totalPausedDuration: (workoutToResume.totalPausedDuration || 0) + pausedDuration,
+        };
+
+        set({
+          activeWorkout: resumedWorkout,
+          draftWorkouts: get().draftWorkouts.filter(w => w.id !== workoutId),
+        });
+
+        startWorkoutForegroundService(resumedWorkout.name || 'Empty Workout').catch(console.error);
+      },
+
+      discardDraft: (workoutId) => {
+        set({
+          draftWorkouts: get().draftWorkouts.filter(w => w.id !== workoutId),
+        });
+      },
+
       finishWorkout: () => {
         const { activeWorkout, history, personalRecords } = get();
         if (!activeWorkout) return undefined;
@@ -311,7 +373,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
         })).filter(ex => ex.sets.length > 0);
 
         const completedAt = Date.now();
-        const durationSeconds = Math.floor((completedAt - activeWorkout.startedAt) / 1000);
+        const durationSeconds = Math.floor((completedAt - activeWorkout.startedAt - (activeWorkout.totalPausedDuration || 0)) / 1000);
 
         const readings = activeWorkout.heartRateReadings || [];
         let peakHR = 0;

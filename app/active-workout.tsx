@@ -480,7 +480,7 @@ export default function ActiveWorkoutScreen() {
     router.replace('/(tabs)');
   };
 
-  const timerDisplay = formatTime(Date.now() - activeWorkout.startedAt);
+  const timerDisplay = formatTime(Date.now() - activeWorkout.startedAt - (activeWorkout.totalPausedDuration || 0));
 
   const renderItem = ({ item, drag, isActive }: RenderItemParams<WorkoutExercise>) => (
     <ScaleDecorator>

@@ -89,4 +89,61 @@ describe('WorkoutStore', () => {
     expect(state.activeWorkout).toBeNull();
     expect(state.history).toHaveLength(0);
   });
+
+  it('should pause a workout', () => {
+    useWorkoutStore.getState().startEmptyWorkout();
+    useWorkoutStore.getState().pauseWorkout();
+    
+    const state = useWorkoutStore.getState();
+    expect(state.activeWorkout).toBeNull();
+    expect(state.draftWorkouts).toHaveLength(1);
+    expect(state.draftWorkouts[0].isDraft).toBe(true);
+    expect(state.draftWorkouts[0].pausedAt).toBeDefined();
+  });
+
+  it('should resume a workout', () => {
+    useWorkoutStore.getState().startEmptyWorkout();
+    const workoutId = useWorkoutStore.getState().activeWorkout!.id;
+    useWorkoutStore.getState().pauseWorkout();
+    
+    useWorkoutStore.getState().resumeWorkout(workoutId);
+    
+    const state = useWorkoutStore.getState();
+    expect(state.activeWorkout).not.toBeNull();
+    expect(state.activeWorkout?.id).toBe(workoutId);
+    expect(state.activeWorkout?.isDraft).toBe(false);
+    expect(state.draftWorkouts).toHaveLength(0);
+    expect(state.activeWorkout?.totalPausedDuration).toBeGreaterThanOrEqual(0);
+  });
+
+  it('should calculate duration correctly with pauses', async () => {
+    jest.useFakeTimers();
+    useWorkoutStore.getState().startEmptyWorkout();
+    const workoutId = useWorkoutStore.getState().activeWorkout!.id;
+    
+    // Advance 10 seconds
+    jest.advanceTimersByTime(10000);
+    
+    useWorkoutStore.getState().pauseWorkout();
+    
+    // Advance 30 seconds while paused
+    jest.advanceTimersByTime(30000);
+    
+    useWorkoutStore.getState().resumeWorkout(workoutId);
+    
+    // Advance 10 seconds more
+    jest.advanceTimersByTime(10000);
+    
+    // Finish
+    useWorkoutStore.getState().addExerciseToActiveWorkout('ex1', 1, 10);
+    const workoutExId = useWorkoutStore.getState().activeWorkout!.exercises[0].id;
+    const setId = useWorkoutStore.getState().activeWorkout!.exercises[0].sets[0].id;
+    useWorkoutStore.getState().updateSet(workoutExId, setId, { completed: true });
+    
+    useWorkoutStore.getState().finishWorkout();
+    
+    const state = useWorkoutStore.getState();
+    expect(state.history[0].duration).toBe(20); // 10s + 10s
+    jest.useRealTimers();
+  });
 });

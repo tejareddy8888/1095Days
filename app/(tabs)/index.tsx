@@ -10,6 +10,7 @@ import { useExerciseStore } from '@/stores/exerciseStore';
 import MuscleFrequencyMap from '@/components/workout/MuscleFrequencyMap';
 import RecoveryCorrelationChart from '@/components/workout/RecoveryCorrelationChart';
 import WeightChart from '@/components/workout/WeightChart';
+import ResumeWorkoutBanner from '@/components/workout/ResumeWorkoutBanner';
 import { useWeightStore } from '@/stores/weightStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Alert, Platform } from 'react-native';
@@ -155,6 +156,8 @@ export default function HomeScreen() {
           <Text style={styles.greeting}>Good evening</Text>
           <Text style={styles.title}>Dashboard</Text>
         </View>
+
+        <ResumeWorkoutBanner />
 
         <Pressable style={styles.quickAction} onPress={() => router.push('/workout')}>
           <Text style={styles.quickActionTitle}>Ready to train?</Text>

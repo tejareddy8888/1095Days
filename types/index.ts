@@ -153,6 +153,9 @@ export interface Workout {
   recoveryHR?: number;
   peakHR?: number;
   hrvRMSSD?: number;
+  isDraft?: boolean;
+  pausedAt?: number;
+  totalPausedDuration?: number; // total milliseconds paused
 }
 
 // ─── Template Types (placeholders for Phase 2) ─────────────────────
