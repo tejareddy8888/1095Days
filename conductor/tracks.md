@@ -10,7 +10,7 @@ This file tracks all active and completed development tracks.
 
 ---
 
-## [ ] Track: Interactive Notification Controls
+## [x] Track: Interactive Notification Controls
 - ID: track-004-notification-controls
 - Link: [./tracks/track-004-notification-controls/index.md](./tracks/track-004-notification-controls/index.md)
 
