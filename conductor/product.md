@@ -13,3 +13,4 @@ FitnessTrackerWithPolarH10 is a specialized fitness tracking application built w
 - Exercise library and workout templates.
 - Multitasking support: Navigate the app freely while a workout session is active.
 - Persistent workout state with global "Resume" banners.
+- Interactive notification controls for pausing and finishing workouts from the lock screen.
