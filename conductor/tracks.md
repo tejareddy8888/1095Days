@@ -10,7 +10,7 @@ This file tracks all active and completed development tracks.
 
 ---
 
-## [ ] Track: Workout Session State Management
+## [x] Track: Workout Session State Management
 - ID: track-003-workout-session-state
 - Link: [./tracks/track-003-workout-session-state/index.md](./tracks/track-003-workout-session-state/index.md)
 
