@@ -20,3 +20,7 @@
 - Start a workout and lock the device/background the app.
 - Interact with the notification buttons.
 - Verify that the app's internal state matches the notification actions (e.g., if paused in notification, it's paused in the app).
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions 8dd0586
+
