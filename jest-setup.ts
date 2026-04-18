@@ -53,8 +53,11 @@ jest.mock('@notifee/react-native', () => ({
   requestPermission: jest.fn().mockResolvedValue({ status: 'granted' }),
   stopForegroundService: jest.fn().mockResolvedValue(true),
   cancelNotification: jest.fn().mockResolvedValue(true),
-  AndroidImportance: { DEFAULT: 3 },
-  AndroidColor: { RED: 'red' },
+  setNotificationCategories: jest.fn().mockResolvedValue(true),
+  onBackgroundEvent: jest.fn(),
+  AndroidImportance: { DEFAULT: 3, LOW: 2, HIGH: 4 },
+  AndroidColor: { RED: 'red', GREY: 'grey' },
+  EventType: { ACTION_PRESS: 1 },
 }));
 
 // Mock BLE PLX

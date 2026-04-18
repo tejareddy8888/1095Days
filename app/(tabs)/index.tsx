@@ -25,10 +25,21 @@ function formatDuration(seconds: number) {
 }
 
 export default function HomeScreen() {
-  const { history, personalRecords } = useWorkoutStore();
+  const { history, personalRecords, lastFinishedWorkoutId, clearLastFinishedWorkout } = useWorkoutStore();
   const { getExerciseById } = useExerciseStore();
   const { weightHistory, addWeightLog } = useWeightStore();
   const { userProfile } = useSettingsStore();
+
+  React.useEffect(() => {
+    if (lastFinishedWorkoutId) {
+      const id = lastFinishedWorkoutId;
+      clearLastFinishedWorkout();
+      router.replace({
+        pathname: '/workout-summary/[id]',
+        params: { id },
+      });
+    }
+  }, [lastFinishedWorkoutId, clearLastFinishedWorkout]);
 
   const handleLogWeight = () => {
     if (Platform.OS === 'ios') {

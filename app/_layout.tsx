@@ -8,6 +8,7 @@ import { colors } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useBLEStore } from '@/stores/bleStore';
 import { useWorkoutStore } from '@/stores/workoutStore';
+import { setupNotifications } from '@/utils/notifications';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -31,6 +32,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') {
       initialize();
+      setupNotifications().catch(console.error);
     }
   }, [initialize]);
 

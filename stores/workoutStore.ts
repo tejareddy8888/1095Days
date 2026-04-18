@@ -18,6 +18,7 @@ interface WorkoutStore {
   history: Workout[];
   draftWorkouts: Workout[];
   personalRecords: PersonalRecord[];
+  lastFinishedWorkoutId: string | null;
   hydrated: boolean;
 
   // Rest Timer State
@@ -42,6 +43,7 @@ interface WorkoutStore {
   discardWorkout: () => void;
   updateHistoryWorkout: (workoutId: string, updates: Partial<Workout>) => void;
   addHeartRateReading: (reading: HeartRateReading) => void;
+  clearLastFinishedWorkout: () => void;
 
   startRestTimer: (seconds: number) => void;
   clearRestTimer: () => void;
@@ -60,6 +62,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
       history: [],
       draftWorkouts: [],
       personalRecords: [],
+      lastFinishedWorkoutId: null,
       hydrated: false,
       restTimerEnd: null,
       restTimerDuration: null,
@@ -320,7 +323,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           restTimerDuration: null,
         });
 
-        stopWorkoutForegroundService().catch(console.error);
+        startWorkoutForegroundService(pausedWorkout.name || 'Workout', undefined, true).catch(console.error);
       },
 
       resumeWorkout: (workoutId) => {
@@ -351,7 +354,9 @@ export const useWorkoutStore = create<WorkoutStore>()(
           draftWorkouts: get().draftWorkouts.filter(w => w.id !== workoutId),
         });
 
-        startWorkoutForegroundService(resumedWorkout.name || 'Empty Workout').catch(console.error);
+        const readings = resumedWorkout.heartRateReadings || [];
+        const lastHR = readings.length > 0 ? readings[readings.length - 1].hr : undefined;
+        startWorkoutForegroundService(resumedWorkout.name || 'Empty Workout', lastHR).catch(console.error);
       },
 
       discardDraft: (workoutId) => {
@@ -455,6 +460,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           history: [finishedWorkout, ...history],
           activeWorkout: null,
           personalRecords: updatedPRs,
+          lastFinishedWorkoutId: finishedWorkout.id,
         });
 
         stopWorkoutForegroundService().catch(console.error);
@@ -528,6 +534,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
       discardWorkout: () => {
         set({ activeWorkout: null });
         stopWorkoutForegroundService().catch(console.error);
+      },
+
+      clearLastFinishedWorkout: () => {
+        set({ lastFinishedWorkoutId: null });
       },
 
       setHydrated: () => {

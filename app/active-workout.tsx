@@ -392,16 +392,33 @@ export default function ActiveWorkoutScreen() {
     if (activeWorkout && !recoveryMode.active) {
       const interval = setInterval(() => {
         setTick((t) => t + 1);
+
+        // Update notification occasionally if no heart rate is active
+        const now = new Date();
+        if (now.getSeconds() === 0 && (!connectedDevice || heartRate === 0)) {
+          const { exercises: dbExercises } = useExerciseStore.getState();
+          const currentWkEx = activeWorkout.exercises[activeWorkout.exercises.length - 1];
+          const dbEx = dbExercises.find(e => e.id === currentWkEx?.exerciseId);
+          startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', undefined, false, dbEx?.name);
+        }
       }, 1000);
       return () => clearInterval(interval);
     }
-  }, [activeWorkout, recoveryMode.active]);
+  }, [activeWorkout, recoveryMode.active, connectedDevice, heartRate]);
 
   // HR Recording (every 5s) and Notification Update
   useEffect(() => {
     if (activeWorkout && connectedDevice && heartRate > 0) {
+      // Get current exercise name
+      const { exercises: dbExercises } = useExerciseStore.getState();
+      const currentWkEx = activeWorkout.exercises[activeWorkout.exercises.length - 1];
+      const dbEx = dbExercises.find(e => e.id === currentWkEx?.exerciseId);
+      const exerciseName = dbEx ? dbEx.name : undefined;
+
+      const body = `HR: ${heartRate} BPM${exerciseName ? ` | ${exerciseName}` : ''}`;
+
       // Update notification immediately when HR changes (throttled by OS/library)
-      startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', heartRate);
+      startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', heartRate, false, body);
 
       const interval = setInterval(() => {
         const { rrIntervals, clearRRIntervals } = useBLEStore.getState();

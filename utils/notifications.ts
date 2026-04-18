@@ -1,8 +1,73 @@
-import notifee, { AndroidColor, AndroidImportance, TriggerType, RepeatFrequency, TimestampTrigger } from '@notifee/react-native';
+import notifee, { AndroidColor, AndroidImportance, TriggerType, RepeatFrequency, TimestampTrigger, EventType, AndroidAction } from '@notifee/react-native';
 import { Platform } from 'react-native';
 
 const CHANNEL_ID = 'workout-session';
 const REMINDER_CHANNEL_ID = 'daily-reminders';
+
+export const NOTIFICATION_ACTIONS = {
+  PAUSE: 'pause-workout',
+  RESUME: 'resume-workout',
+  FINISH: 'finish-workout',
+};
+
+export async function setupNotifications() {
+  if (Platform.OS === 'ios') {
+    await notifee.setNotificationCategories([
+      {
+        id: 'workout_active',
+        actions: [
+          {
+            id: NOTIFICATION_ACTIONS.PAUSE,
+            title: 'Pause',
+          },
+          {
+            id: NOTIFICATION_ACTIONS.FINISH,
+            title: 'Finish',
+            destructive: true,
+          },
+        ],
+      },
+      {
+        id: 'workout_paused',
+        actions: [
+          {
+            id: NOTIFICATION_ACTIONS.RESUME,
+            title: 'Resume',
+          },
+          {
+            id: NOTIFICATION_ACTIONS.FINISH,
+            title: 'Finish',
+            destructive: true,
+          },
+        ],
+      },
+    ]);
+  }
+}
+
+// Register background event handler
+if (Platform.OS !== 'web') {
+  notifee.onBackgroundEvent(async ({ type, detail }) => {
+    const { action, notification } = detail;
+
+    if (type === EventType.ACTION_PRESS) {
+      // Use dynamic import to avoid circular dependency with workoutStore
+      const { useWorkoutStore } = await import('@/stores/workoutStore');
+      const store = useWorkoutStore.getState();
+
+      if (action?.id === NOTIFICATION_ACTIONS.PAUSE) {
+        store.pauseWorkout();
+      } else if (action?.id === NOTIFICATION_ACTIONS.RESUME) {
+        // Resume the most recent draft
+        if (store.draftWorkouts.length > 0) {
+          store.resumeWorkout(store.draftWorkouts[0].id);
+        }
+      } else if (action?.id === NOTIFICATION_ACTIONS.FINISH) {
+        store.finishWorkout();
+      }
+    }
+  });
+}
 
 export async function scheduleWeightReminder(time: string) {
   if (Platform.OS === 'web') return;
@@ -59,11 +124,11 @@ export async function cancelWeightReminder() {
   }
 }
 
-export async function startWorkoutForegroundService(workoutName: string, heartRate?: number) {
+export async function startWorkoutForegroundService(workoutName: string, heartRate?: number, isPaused = false, bodyOverride?: string) {
   if (Platform.OS === 'web') return;
 
   try {
-    const body = heartRate ? `HR: ${heartRate} BPM | Tracking session...` : 'Tracking your session...';
+    const body = isPaused ? 'Workout Paused' : (bodyOverride || (heartRate ? `HR: ${heartRate} BPM | Tracking session...` : 'Tracking your session...'));
     
     // Create a channel (required for Android)
     await notifee.createChannel({
@@ -71,11 +136,30 @@ export async function startWorkoutForegroundService(workoutName: string, heartRa
       name: 'Active Workout Session',
       lights: false,
       vibration: false,
-      importance: AndroidImportance.DEFAULT,
+      importance: AndroidImportance.LOW, // Use LOW to avoid intrusive sounds while workout is active
     });
 
     // Request permissions (required for iOS/Android 13+)
     await notifee.requestPermission();
+
+    const actions: AndroidAction[] = [];
+    
+    if (isPaused) {
+      actions.push({
+        title: 'Resume',
+        pressAction: { id: NOTIFICATION_ACTIONS.RESUME },
+      });
+    } else {
+      actions.push({
+        title: 'Pause',
+        pressAction: { id: NOTIFICATION_ACTIONS.PAUSE },
+      });
+    }
+
+    actions.push({
+      title: 'Finish',
+      pressAction: { id: NOTIFICATION_ACTIONS.FINISH },
+    });
 
     // Display notification as a foreground service
     await notifee.displayNotification({
@@ -86,14 +170,16 @@ export async function startWorkoutForegroundService(workoutName: string, heartRa
         channelId: CHANNEL_ID,
         asForegroundService: true,
         foregroundServiceTypes: ['health'], // Required for Android 14+
-        color: AndroidColor.RED,
+        color: isPaused ? AndroidColor.GREY : AndroidColor.RED,
         colorized: true,
         ongoing: true,
         pressAction: {
           id: 'default',
         },
+        actions,
       },
       ios: {
+        categoryId: isPaused ? 'workout_paused' : 'workout_active',
         foregroundPresentationOptions: {
           badge: true,
           sound: false,

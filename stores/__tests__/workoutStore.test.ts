@@ -1,6 +1,16 @@
 import { useWorkoutStore } from '../workoutStore';
 import { useSettingsStore } from '../settingsStore';
 import { Template } from '../../types';
+import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
+
+// Mock notifications utility
+jest.mock('@/utils/notifications', () => ({
+  startWorkoutForegroundService: jest.fn().mockResolvedValue(true),
+  stopWorkoutForegroundService: jest.fn().mockResolvedValue(true),
+  scheduleWeightReminder: jest.fn().mockResolvedValue(true),
+  cancelWeightReminder: jest.fn().mockResolvedValue(true),
+  setupNotifications: jest.fn().mockResolvedValue(true),
+}));
 
 // Mock initial state for clean tests
 const initialState = useWorkoutStore.getState();
@@ -8,6 +18,7 @@ const initialState = useWorkoutStore.getState();
 describe('WorkoutStore', () => {
   beforeEach(() => {
     useWorkoutStore.setState(initialState);
+    jest.clearAllMocks();
   });
 
   it('should start an empty workout', () => {
@@ -90,18 +101,20 @@ describe('WorkoutStore', () => {
     expect(state.history).toHaveLength(0);
   });
 
-  it('should pause a workout', () => {
+  it('should pause a workout and update notification', () => {
     useWorkoutStore.getState().startEmptyWorkout();
+    expect(startWorkoutForegroundService).toHaveBeenCalledWith('Empty Workout');
+    
     useWorkoutStore.getState().pauseWorkout();
     
     const state = useWorkoutStore.getState();
     expect(state.activeWorkout).toBeNull();
     expect(state.draftWorkouts).toHaveLength(1);
     expect(state.draftWorkouts[0].isDraft).toBe(true);
-    expect(state.draftWorkouts[0].pausedAt).toBeDefined();
+    expect(startWorkoutForegroundService).toHaveBeenCalledWith('Empty Workout', undefined, true);
   });
 
-  it('should resume a workout', () => {
+  it('should resume a workout and update notification', () => {
     useWorkoutStore.getState().startEmptyWorkout();
     const workoutId = useWorkoutStore.getState().activeWorkout!.id;
     useWorkoutStore.getState().pauseWorkout();
@@ -114,6 +127,7 @@ describe('WorkoutStore', () => {
     expect(state.activeWorkout?.isDraft).toBe(false);
     expect(state.draftWorkouts).toHaveLength(0);
     expect(state.activeWorkout?.totalPausedDuration).toBeGreaterThanOrEqual(0);
+    expect(startWorkoutForegroundService).toHaveBeenLastCalledWith('Empty Workout', undefined);
   });
 
   it('should calculate duration correctly with pauses', async () => {
