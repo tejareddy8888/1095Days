@@ -4,7 +4,7 @@ This file tracks all active and completed development tracks.
 
 ---
 
-## [ ] Track: Apple Health Sync Fix
+## [~] Track: Apple Health Sync Fix
 - ID: track-002-apple-health-sync-fix
 - Link: [./tracks/track-002-apple-health-sync-fix/index.md](./tracks/track-002-apple-health-sync-fix/index.md)
 
