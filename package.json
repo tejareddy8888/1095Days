@@ -23,6 +23,7 @@
     "@react-navigation/bottom-tabs": "^7.0.0",
     "@react-navigation/native": "^7.0.0",
     "@sfourdrinier/react-native-ble-plx": "^3.7.10",
+    "@shopify/react-native-skia": "2.2.12",
     "buffer": "^6.0.3",
     "expo": "^54.0.0",
     "expo-build-properties": "~1.0.10",
