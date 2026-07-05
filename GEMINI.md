@@ -3,7 +3,7 @@
 This document provides a high-level overview of the codebase, its architecture, and key caveats for AI agents working on this project.
 
 ## Project Overview
-A specialized fitness tracking application built with **React Native (Expo)**, optimized for use with the **Polar H10** heart rate monitor. It features real-time heart rate tracking, TRIMP/calorie calculations, workout logging, and Apple Health integration.
+**Dokodo** is a specialized fitness tracking application built with **React Native (Expo)**, optimized for use with the **Polar H10** heart rate monitor. It features real-time heart rate tracking, TRIMP/calorie calculations, workout logging, and Apple Health integration.
 
 ## Technical Stack
 - **Framework**: React Native 0.81.5 (Expo SDK 54)

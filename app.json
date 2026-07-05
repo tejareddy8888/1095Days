@@ -1,23 +1,23 @@
 {
   "expo": {
-    "name": "Days 1095",
-    "slug": "fitness-tracker",
-    "version": "1.2.2",
+    "name": "Dokodo",
+    "slug": "dokodo",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon-v2.png",
-    "scheme": "fitnesstracker",
+    "scheme": "dokodo",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.1095Days.app",
+      "bundleIdentifier": "com.dokodo.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "bluetooth-central",
           "location"
         ],
-        "NSLocationWhenInUseUsageDescription": "Allow Days 1095 to track your hiking route with GPS.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow Days 1095 to continue tracking your hike when the app is in the background.",
+        "NSLocationWhenInUseUsageDescription": "Allow Dokodo to track your hiking route with GPS.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow Dokodo to continue tracking your hike when the app is in the background.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSHealthShareUsageDescription": "This app needs access to your health data to sync workouts, heart rate, and calories burned to Apple Health.",
         "NSHealthUpdateUsageDescription": "This app needs to update your health data in Apple Health with workout and fitness information."
@@ -31,7 +31,7 @@
         "foregroundImage": "./assets/images/icon-v2.png",
         "backgroundColor": "#0C0D10"
       },
-      "package": "com.days1095.app",
+      "package": "com.dokodo.app",
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
@@ -78,8 +78,8 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow Days 1095 to track your hiking route.",
-          "locationWhenInUsePermission": "Allow Days 1095 to track your hiking route.",
+          "locationAlwaysAndWhenInUsePermission": "Allow Dokodo to track your hiking route.",
+          "locationWhenInUsePermission": "Allow Dokodo to track your hiking route.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
@@ -88,7 +88,7 @@
       [
         "expo-sensors",
         {
-          "motionPermission": "Allow Days 1095 to access barometric data for accurate elevation tracking."
+          "motionPermission": "Allow Dokodo to access barometric data for accurate elevation tracking."
         }
       ]
     ],
@@ -101,10 +101,7 @@
       "backgroundColor": "#0C0D10"
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "3f7af563-6881-449c-985c-f007b96a75fe"
-      }
+      "router": {}
     }
   }
 }

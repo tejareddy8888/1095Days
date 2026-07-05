@@ -1,6 +1,6 @@
 {
-  "name": "1095Days",
-  "version": "1.2.2",
+  "name": "dokodo",
+  "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -10,7 +10,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
     "prebuild": "env NODE_OPTIONS='' expo prebuild --clean",
-    "clean:ios": "rm -rf ios && rm -rf ~/Library/Developer/Xcode/DerivedData/1095Days-*",
+    "clean:ios": "rm -rf ios && rm -rf ~/Library/Developer/Xcode/DerivedData/Dokodo-*",
     "test": "jest"
   },
   "dependencies": {

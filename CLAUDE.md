@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**1095 Days** (`package.json` name `1095Days`) is an offline-first React Native (Expo) fitness tracker built around the **Polar H10** heart rate monitor. No accounts, no cloud sync — all data lives on-device in AsyncStorage. The core loop is Plan → Record → Review, with professional-grade physiological metrics (TRIMP, calories, HRV, VO2 max).
+**Dokodo** (`package.json` name `dokodo`) is an offline-first React Native (Expo) fitness tracker built around the **Polar H10** heart rate monitor. No accounts, no cloud sync — all data lives on-device in AsyncStorage. The core loop is Plan → Record → Review, with professional-grade physiological metrics (TRIMP, calories, HRV, VO2 max).
 
 Note: a companion `GEMINI.md` exists with overlapping architecture notes; keep both in sync when changing structure.
 

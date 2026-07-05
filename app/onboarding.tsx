@@ -47,7 +47,7 @@ export default function OnboardingScreen() {
       <View style={styles.iconCircle}>
         <Ionicons name="heart" size={60} color={colors.live} />
       </View>
-      <Text style={styles.welcomeTitle}>1095 Days</Text>
+      <Text style={styles.welcomeTitle}>Dokodo</Text>
       <Text style={styles.welcomeSub}>Three years. One heartbeat at a time. A Polar H10 training log that lives entirely on your phone.</Text>
       
       <View style={styles.inputGroup}>
