@@ -84,6 +84,30 @@ code of conduct written a week before his death — the literal Identity Layer o
 - **Detailed visual exploration is deferred to Phase 0**, executed via the `frontend-design` skill. This document
   fixes the *direction*, not the pixels.
 
+### Interaction & component decisions (locked 2026-07-05, visual-companion session)
+
+Reference screenshots (Structured, Focus To-Do) live in `docs/superpowers/specs/goal_modals/`. Four decisions
+made against rendered mockup comparisons:
+
+1. **Skin — "hybrid: Structured's softness, Dokodo's soul."** Keep the dark charcoal + vermillion + kanji
+   identity, but graft on Structured's warmth: large corner radii (~18–24), full-pill primary buttons, soft
+   elevated cards (shadow, no hard borders), roomy spacing, friendly hierarchy. Kanji stays a quiet accent,
+   never decoration-spam. This softening applies app-wide (fitness screens migrate to it gradually).
+2. **Task adding — two-stage, no wizard.** Stage 1: a one-line **quick-add bar** (type title, enter = saved
+   to the inbox/strip — zero mandatory choices). Stage 2: a **detail sheet** opened by tapping a task:
+   header (icon + title), rows for **Duration / Date / Reminder / Repeat**, subtask affordance, **notes**
+   area, pill CTA. Structured's page-per-question wizard is rejected for task creation (onboarding-only
+   pattern). Reminder and notes are sheet rows — no dedicated screens.
+3. **Plan day view — timeline + inbox strip.** Vertical time-axis timeline (icon bubbles on a connecting
+   line, visible gaps, "spare time" rows) is the day's spine; a horizontal **unscheduled-chips strip** pinned
+   above it stages quick-captured tasks; **tap-to-place** onto the timeline in V1 (drag-to-place deferred).
+   Device-calendar events render **ghosted** (dashed border, 📅 tag, read-only) inline on the timeline.
+4. **Deep Work timer — sumi-e ink immersion.** Full-bleed charcoal ink-wash, vermillion ring burning down
+   (plain conic ring in Phase 12; Skia brush-stroke ring arrives with Phase 17 polish), faint 戦 watermark,
+   task pill on top, and a **hanko stamp (完) as the finish affordance**. No stock scenery, no white-noise /
+   strict modes in V1. Exact control placement (pause/stamp) to be tuned in implementation — mockup placement
+   was approved as direction, not pixels. Same layout is the template for a future workout rest-timer.
+
 ### Rebrand depth (decided)
 Phase 0 is a **full** rebrand: display name, slug, scheme, icon direction, and a **new `bundleIdentifier`**.
 This makes the device treat Dokodo as a new app — the old install's AsyncStorage (workout/hike history) is
@@ -439,15 +463,15 @@ Each phase is independently shippable and verifiable; fitness + hiking keep work
 | 1 | **Supabase foundation** | Project setup checklist (create project, anon-sign-in toggle, URL/anon key into `app.json` extra); `@supabase/supabase-js` + netinfo; `syncStore` + `utils/sync.ts` (outbox enqueue/drain/pull, LWW merge); anonymous auth with cached session; RLS migration SQL for `profiles`; pattern proven on **`identityStore`** (North Star round-trip) | Anonymous sign-in; North Star round-trips device↔Postgres; airplane-mode write queues then drains on reconnect; cold install offline runs local-only, splash never deadlocks |
 | 2 | **Fitness + hiking sync** | `workouts`, `hikes`, `weight_logs`, `personal_records`, `templates`, custom exercises + `workout_samples` tables; finalize-time batched chunk writes (HR + GPS); lazy sample fetch for summary chart, hike map, HealthKit export | Record workout + hike offline → rows land in Supabase after reconnect; summary chart + hike map render from lazily fetched chunks; per-second recording writes nothing to the outbox |
 | 3 | **North Star / Identity screen** | `identityStore` UI: Strategy Statement, Pillars, seeded 21 precepts, 1095-day countdown | Create/edit/persist North Star; survives reload; store unit tests |
-| 4 | **Capture / Inbox** | `captureStore` + global quick-capture (FAB/modal); inbox list with badge | Dump items; persist; badge = unprocessed (`processed === false`) count |
-| 5 | **Tasks engine** | `taskStore` CRUD + statuses; process capture → task (`taskId` backlink) | Store unit tests for create/complete/drop; capture→task conversion |
+| 4 | **Capture / Inbox** | `captureStore` + global **quick-add bar** (one line, enter = saved, zero mandatory choices); inbox list with badge | Dump items; persist; badge = unprocessed (`processed === false`) count |
+| 5 | **Tasks engine** | `taskStore` CRUD + statuses; process capture → task (`taskId` backlink); **task detail sheet** (Duration/Date/Reminder/Repeat rows + notes) | Store unit tests for create/complete/drop; capture→task conversion; edit fields via sheet |
 | 6 | **Task reminders** | Per-task local notifications via existing `utils/notifications.ts` (no new infra) | Scheduled `reminderAt` fires at the set time |
 | 7 | **Goals** | `goalStore`; monthly+weekly goals linked to pillars; weekly→monthly `parentGoalId` validated; task↔goal linking | Goal progress % equals linked-tasks-done (unit test) |
 | 8 | **Daily Plan (Today list)** | Assign tasks to a day; ordered "Today" checklist | Assign a task to today; appears in Today; check off |
-| 9 | **Time-block timeline** | Vertical day timeline; create blocks; assign tasks (`TimeBlock.taskIds` owns membership/order) | Create blocks; assign tasks; timeline renders correctly |
+| 9 | **Time-block timeline** | Vertical day timeline (icon bubbles, visible gaps/spare-time rows); **unscheduled-chips strip** above it; **tap-to-place** onto timeline (drag deferred); create blocks; assign tasks (`TimeBlock.taskIds` owns membership/order) | Create blocks; place a strip task onto the timeline; timeline renders correctly |
 | 10 | **Zero-Choice protocols** | Named presets that inject blocks/tasks into a day | Apply a preset → expected blocks/tasks appear |
 | 11 | **Device calendar sync** | `utils/deviceCalendar.ts` + `expo-calendar` (iOS full access); read-only event overlay | With access granted, real events appear on the timeline |
-| 12 | **Deep Work timer** | `DeepWorkSession` start/stop tied to a block; foreground service (Notifee) | Run a session; duration accrues and persists across reload |
+| 12 | **Deep Work timer** | `DeepWorkSession` start/stop tied to a block; foreground service (Notifee); **sumi-e ink timer UI** (charcoal ink-wash, vermillion conic ring, 戦 watermark, hanko 完 finish stamp — Skia brush ring waits for Phase 17) | Run a session; duration accrues and persists across reload |
 | 13 | **Integration + Shadow journal** | `journalStore`; 5-min evening entry, prompts, resistance tag | Write entry; persists; appears in history |
 | 14 | **Metrics engine** | `utils/metrics.ts`: Deep Work Hours, Goal Completion, streaks (via `toLocalDateKey`) | Computed values match fixture logs (unit tests) |
 | 15 | **Weekly Governance wizard** | Sunday 18:00 reminder + Reflect→Optimize→Schedule flow | Completing the wizard drops "no-use" tasks and reschedules survivors |
