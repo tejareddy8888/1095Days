@@ -47,4 +47,5 @@ yarn-error.*
 .npm/
 
 .claude/
-.maestro/.superpowers/
+.maestro/
+.superpowers/
