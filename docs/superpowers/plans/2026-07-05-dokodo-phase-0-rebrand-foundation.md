@@ -602,7 +602,7 @@ git commit -m "feat(scaffold): six-tab Dokodo layout — Body nested stack, plac
 Plug in the device, then: `npm run ios -- --device`
 Expected: build succeeds (skia pod compiles, bundle id `com.dokodo.app`); a NEW app "Dokodo" installs alongside/instead of "Days 1095" (old app's data is intentionally orphaned — delete the old app manually when convenient).
 
-- [ ] **Step 2: Regenerated typed routes → full typecheck**
+- [x] **Step 2: Regenerated typed routes → full typecheck**
 
 Metro ran, so `.expo/types` is fresh. Run: `npm run typecheck`
 Expected: clean. If it flags a route string, fix the string (routes are now `/body/...`) and re-run.
