@@ -1,7 +1,7 @@
-// 1095 Days Design System — "Heart-Rate Instrument"
-// Deep charcoal surfaces, a coral heartbeat anchor, and the HR-zone
-// spectrum as the functional color language. Numeric readouts are set in a
-// monospace face so digits read like a monitor and never jitter.
+// Dokodo (独行道) Design System — "Heart-Rate Instrument, softened"
+// Deep charcoal surfaces, a vermillion seal-red primary anchor, the coral
+// heartbeat reserved for live HR, and the HR-zone spectrum as the functional
+// color language. Numerics stay monospace so digits read like a monitor.
 
 /**
  * Color palette — dark "instrument" theme.
@@ -15,11 +15,12 @@ export const colors = {
   backgroundTertiary: '#1E2128',  // Elevated — raised cards, inputs, sheets
   backgroundElevated: '#0A0B0E',  // Sheet/modal backdrop (deepest)
 
-  // Accent / Brand — the heartbeat
-  primary: '#FF4D5E',            // Coral — primary actions / live / record
-  primaryDark: '#E23B4B',        // Pressed state
-  primaryLight: '#FF6B7A',       // Hover / subtle accents
-  primaryMuted: 'rgba(255, 77, 94, 0.15)', // Tinted backgrounds
+  // Accent / Brand — vermillion seal-red (朱), the samurai signature
+  primary: '#D93A2B',            // Vermillion — primary actions / brand anchor
+  primaryDark: '#B72E22',        // Pressed state
+  primaryLight: '#E5604F',       // Hover / subtle accents
+  primaryMuted: 'rgba(217, 58, 43, 0.15)', // Tinted backgrounds
+  vermillion: '#D93A2B',         // Explicit alias for brand references
 
   // Semantic alias for the heartbeat / live HR signal
   live: '#FF4D5E',
@@ -88,6 +89,19 @@ export const setTypeColors = {
 } as const;
 
 /**
+ * Kanji accents — quiet identity glyphs (spec §2). Use sparingly:
+ * section headers, watermarks, the hanko "done" stamp.
+ */
+export const kanji = {
+  wordmark: '独行道',
+  capture: '捕',
+  way: '道',
+  execute: '戦',
+  reflect: '心',
+  done: '完',
+} as const;
+
+/**
  * Spacing scale — 4px base grid.
  */
 export const spacing = {
@@ -116,6 +130,7 @@ export const borderRadius = {
   xl: 16,
   '2xl': 20,
   '3xl': 24,
+  card: 18,   // soft-skin card radius (hybrid skin decision, spec §2)
   full: 9999,
 } as const;
 
@@ -358,6 +373,7 @@ export const tabBar = {
 const theme = {
   colors,
   hrZoneSpectrum,
+  kanji,
   spacing,
   borderRadius,
   typography,
