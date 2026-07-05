@@ -597,7 +597,7 @@ git commit -m "feat(scaffold): six-tab Dokodo layout — Body nested stack, plac
 - Consumes: everything above.
 - Produces: Phase 0 acceptance evidence (spec §9 row 0): fresh install boots as Dokodo on a physical iPhone; all fitness/hiking screens load.
 
-- [ ] **Step 1: Build to the physical iPhone**
+- [x] **Step 1: Build to the physical iPhone**
 
 Plug in the device, then: `npm run ios -- --device`
 Expected: build succeeds (skia pod compiles, bundle id `com.dokodo.app`); a NEW app "Dokodo" installs alongside/instead of "Days 1095" (old app's data is intentionally orphaned — delete the old app manually when convenient).
@@ -607,7 +607,7 @@ Expected: build succeeds (skia pod compiles, bundle id `com.dokodo.app`); a NEW 
 Metro ran, so `.expo/types` is fresh. Run: `npm run typecheck`
 Expected: clean. If it flags a route string, fix the string (routes are now `/body/...`) and re-run.
 
-- [ ] **Step 3: Manual acceptance checklist (on device)**
+- [x] **Step 3: Manual acceptance checklist (on device)**
 
 - App icon label reads **Dokodo**; splash boots on charcoal.
 - Six tabs render: Today · Plan · Goals · Reflect · Body · Settings; active tint is vermillion.
@@ -618,7 +618,7 @@ Expected: clean. If it flags a route string, fix the string (routes are now `/bo
 - Settings, weight-history, template, exercise-detail, workout-summary routes all open.
 - Onboarding (Settings → reset onboarding, if available, or fresh install): welcome screen says **Dokodo**.
 
-- [ ] **Step 4: Final verification and commit any acceptance fixes**
+- [x] **Step 4: Final verification and commit any acceptance fixes**
 
 Run: `npm run typecheck && npm run lint && npm test`
 Expected: all green.
