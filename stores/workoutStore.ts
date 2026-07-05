@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Workout, WorkoutExercise, WorkoutSet, Template, PersonalRecord, PRType, HeartRateReading } from '@/types';
 import { useSettingsStore } from './settingsStore';
+import { useBLEStore } from './bleStore';
 import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
 import { saveWorkoutToHealthKit } from '@/utils/healthKit';
 
@@ -323,7 +324,13 @@ export const useWorkoutStore = create<WorkoutStore>()(
           restTimerDuration: null,
         });
 
-        startWorkoutForegroundService(pausedWorkout.name || 'Workout', undefined, true).catch(console.error);
+        startWorkoutForegroundService(
+          pausedWorkout.name || 'Workout', 
+          undefined, 
+          true, 
+          undefined, 
+          pausedWorkout.startedAt + (pausedWorkout.totalPausedDuration || 0)
+        ).catch(console.error);
       },
 
       resumeWorkout: (workoutId) => {
@@ -356,7 +363,13 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
         const readings = resumedWorkout.heartRateReadings || [];
         const lastHR = readings.length > 0 ? readings[readings.length - 1].hr : undefined;
-        startWorkoutForegroundService(resumedWorkout.name || 'Empty Workout', lastHR).catch(console.error);
+        startWorkoutForegroundService(
+          resumedWorkout.name || 'Empty Workout', 
+          lastHR, 
+          false, 
+          undefined, 
+          resumedWorkout.startedAt + (resumedWorkout.totalPausedDuration || 0)
+        ).catch(console.error);
       },
 
       discardDraft: (workoutId) => {
@@ -553,3 +566,31 @@ export const useWorkoutStore = create<WorkoutStore>()(
     }
   )
 );
+
+// ─── Background-safe HR recording ──────────────────────────────────────
+// Record heart-rate into the active workout on every Polar H10 notification
+// (throttled to ~5s). This is driven by the BLE store rather than a screen
+// timer, so it keeps recording while the app is backgrounded (iOS
+// `bluetooth-central` mode wakes us for each notification). Throttling is keyed
+// off the last recorded reading, so it resets naturally per workout.
+const HR_RECORD_INTERVAL_MS = 5000;
+useBLEStore.subscribe((state, prev) => {
+  const hr = state.heartRate;
+  if (hr <= 0 || hr === prev.heartRate) return;
+
+  const active = useWorkoutStore.getState().activeWorkout;
+  if (!active) return;
+
+  const readings = active.heartRateReadings || [];
+  const last = readings[readings.length - 1];
+  const now = Date.now();
+  if (last && now - last.timestamp < HR_RECORD_INTERVAL_MS) return;
+
+  const { rrIntervals, clearRRIntervals } = useBLEStore.getState();
+  useWorkoutStore.getState().addHeartRateReading({
+    timestamp: now,
+    hr,
+    rrIntervals: [...rrIntervals],
+  });
+  clearRRIntervals();
+});

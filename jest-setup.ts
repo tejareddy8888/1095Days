@@ -104,4 +104,4 @@ jest.mock('expo-constants', () => ({
 }));
 
 // Mock Reanimated
-global.ReanimatedDataMock = { now: () => Date.now() };
+(global as any).ReanimatedDataMock = { now: () => Date.now() };

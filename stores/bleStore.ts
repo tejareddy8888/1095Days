@@ -2,16 +2,16 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, PermissionsAndroid } from 'react-native';
-import type { Device, BleError, Characteristic } from '@sfourdrinier/react-native-ble-plx';
+import type { BleManager, Device, BleError, Characteristic } from '@sfourdrinier/react-native-ble-plx';
 
-let BleManager: any = null;
+let BleManagerVar: any = null;
 let State: any = null;
 let LogLevel: any = null;
 
 if (Platform.OS !== 'web') {
   try {
     const bleplx = require('@sfourdrinier/react-native-ble-plx');
-    BleManager = bleplx.BleManager;
+    BleManagerVar = bleplx.BleManager;
     State = bleplx.State;
     LogLevel = bleplx.LogLevel;
   } catch (e) {
@@ -38,6 +38,7 @@ interface BLEState {
   status: 'disconnected' | 'scanning' | 'connecting' | 'connected';
   error: string | null;
   bluetoothState: string;
+  isDemoMode: boolean;
 
   // Actions
   initialize: () => void;
@@ -49,6 +50,46 @@ interface BLEState {
   clearRRIntervals: () => void;
   setupMonitoring: (device: Device) => Promise<void>;
   autoConnect: () => Promise<void>;
+  setDemoMode: (enabled: boolean) => void;
+}
+
+let simulationInterval: any = null;
+
+function startHrSimulation(set: any, get: any) {
+  if (simulationInterval) clearInterval(simulationInterval);
+  
+  let hr = 75;
+  set({ heartRate: hr, batteryLevel: 95 });
+
+  simulationInterval = setInterval(() => {
+    // Fluctuate HR slightly
+    const delta = (Math.random() - 0.45) * 4; // slight bias to increase HR
+    hr = Math.round(hr + delta);
+    if (hr < 60) hr = 60;
+    if (hr > 165) hr = 165;
+
+    // Simulate RR intervals (approx 60000/HR ms)
+    const baseRR = Math.round(60000 / hr);
+    const count = Math.floor(Math.random() * 2) + 1; // 1 or 2 RR intervals per second
+    const rrIntervals: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const noise = Math.round((Math.random() - 0.5) * 40);
+      rrIntervals.push(baseRR + noise);
+    }
+
+    set((state: any) => ({
+      heartRate: hr,
+      rrIntervals: [...state.rrIntervals, ...rrIntervals].slice(-100),
+    }));
+  }, 1000);
+}
+
+function stopHrSimulation(set: any) {
+  if (simulationInterval) {
+    clearInterval(simulationInterval);
+    simulationInterval = null;
+  }
+  set({ heartRate: 0, rrIntervals: [], batteryLevel: 0 });
 }
 
 export const useBLEStore = create<BLEState>()(
@@ -65,6 +106,14 @@ export const useBLEStore = create<BLEState>()(
       status: 'disconnected',
       error: null,
       bluetoothState: 'Unknown',
+      isDemoMode: false,
+
+      setDemoMode: (enabled) => {
+        set({ isDemoMode: enabled });
+        if (!enabled) {
+          get().disconnect();
+        }
+      },
 
       setupMonitoring: async (device: Device) => {
         const { manager } = get();
@@ -124,14 +173,14 @@ export const useBLEStore = create<BLEState>()(
 
       initialize: () => {
         if (get().manager) return;
-        if (!BleManager) {
+        if (!BleManagerVar) {
           console.warn('BleManager is not available in this environment');
           return;
         }
         
         try {
           // Add State Restoration for iOS to survive being killed by the OS in the background.
-          const manager = new BleManager({
+          const manager = new BleManagerVar({
             restoreStateIdentifier: 'FitnessTrackerRestorationId',
             restoreStateFunction: (restoredState: any) => {
               if (restoredState == null) {
@@ -167,7 +216,18 @@ export const useBLEStore = create<BLEState>()(
       },
 
       autoConnect: async () => {
-        const { manager, lastConnectedDeviceId, status, connectedDevice } = get();
+        const { manager, lastConnectedDeviceId, status, connectedDevice, isDemoMode } = get();
+        if (isDemoMode || lastConnectedDeviceId === 'mock-polar-h10') {
+          if (status === 'connected' || connectedDevice) return;
+          console.log('Attempting simulated auto-connect');
+          set({ status: 'connecting' });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const mockDevice = { id: 'mock-polar-h10', name: 'Polar H10 (Simulated)' } as any;
+          set({ connectedDevice: mockDevice, status: 'connected', lastConnectedDeviceId: 'mock-polar-h10' });
+          startHrSimulation(set, get);
+          return;
+        }
+
         if (!manager || !lastConnectedDeviceId || status === 'connected' || connectedDevice) return;
 
         console.log('Attempting auto-connect to:', lastConnectedDeviceId);
@@ -204,7 +264,22 @@ export const useBLEStore = create<BLEState>()(
       },
 
       startScan: async () => {
-        const { manager, isScanning } = get();
+        const { manager, isScanning, isDemoMode } = get();
+        if (isDemoMode) {
+          if (isScanning) return;
+          set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
+          setTimeout(() => {
+            if (get().isScanning) {
+              set({
+                discoveredDevices: [
+                  { id: 'mock-polar-h10', name: 'Polar H10 (Simulated)' } as any
+                ],
+              });
+            }
+          }, 800);
+          return;
+        }
+
         if (!manager || isScanning) return;
 
         // Permissions check for Android
@@ -268,20 +343,33 @@ export const useBLEStore = create<BLEState>()(
       },
 
       stopScan: () => {
-        const { manager } = get();
-        manager?.stopDeviceScan();
+        const { manager, isDemoMode } = get();
+        if (!isDemoMode) {
+          manager?.stopDeviceScan();
+        }
         set({ isScanning: false, status: get().connectedDevice ? 'connected' : 'disconnected' });
       },
 
       connectToDevice: async (deviceOrId: Device | string) => {
-        const { manager } = get();
+        const { manager, isDemoMode } = get();
+        const id = typeof deviceOrId === 'string' ? deviceOrId : deviceOrId.id;
+
+        if (isDemoMode || id === 'mock-polar-h10') {
+          get().stopScan();
+          set({ status: 'connecting', error: null });
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          const mockDevice = { id: 'mock-polar-h10', name: 'Polar H10 (Simulated)' } as any;
+          set({ connectedDevice: mockDevice, status: 'connected', lastConnectedDeviceId: 'mock-polar-h10' });
+          startHrSimulation(set, get);
+          return;
+        }
+
         if (!manager) return;
 
         try {
           get().stopScan();
           set({ status: 'connecting', error: null });
 
-          const id = typeof deviceOrId === 'string' ? deviceOrId : deviceOrId.id;
           const connectedDevice = await manager.connectToDevice(id);
           set({ connectedDevice, status: 'connected', lastConnectedDeviceId: id });
 
@@ -294,7 +382,12 @@ export const useBLEStore = create<BLEState>()(
       },
 
       disconnect: async () => {
-        const { connectedDevice } = get();
+        const { connectedDevice, isDemoMode } = get();
+        if (isDemoMode || (connectedDevice && connectedDevice.id === 'mock-polar-h10')) {
+          stopHrSimulation(set);
+          set({ connectedDevice: null, status: 'disconnected' });
+          return;
+        }
         if (connectedDevice) {
           await connectedDevice.cancelConnection();
           set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
@@ -337,7 +430,7 @@ function decodeHeartRate(base64Value: string): { hr: number, rrIntervals: number
     offset += 2;
   }
 
-  const rrIntervals = [];
+  const rrIntervals: number[] = [];
   if (hasRR) {
     while (offset + 1 < buffer.length) {
       const rr = buffer.readUInt16LE(offset);

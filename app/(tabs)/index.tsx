@@ -13,6 +13,11 @@ import WeightChart from '@/components/workout/WeightChart';
 import ResumeWorkoutBanner from '@/components/workout/ResumeWorkoutBanner';
 import { useWeightStore } from '@/stores/weightStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useBLEStore } from '@/stores/bleStore';
+import { useHikingStore } from '@/stores/hikingStore';
+import { formatDistance, formatElevation, elevationUnit } from '@/utils/gps';
+import { BpmHero } from '@/components/workout/BpmHero';
+import { DayCounter } from '@/components/ui';
 import { Alert, Platform } from 'react-native';
 
 const screenWidth = Dimensions.get('window').width;
@@ -29,6 +34,18 @@ export default function HomeScreen() {
   const { getExerciseById } = useExerciseStore();
   const { weightHistory, addWeightLog } = useWeightStore();
   const { userProfile } = useSettingsStore();
+  const { heartRate, connectedDevice } = useBLEStore();
+  const { hikeHistory, lastFinishedHikeId, clearLastFinishedHike, activeHike, startHike } = useHikingStore();
+
+  // Journey start = first ever logged day; idle hero falls back to last peak HR.
+  const journeyStart = history.length
+    ? history.reduce((min, w) => Math.min(min, w.startedAt), history[0].startedAt)
+    : undefined;
+  const lastWorkout = history.length
+    ? history.reduce((latest, w) => (w.startedAt > latest.startedAt ? w : latest), history[0])
+    : undefined;
+  const isLive = !!connectedDevice && heartRate > 0;
+  const heroHeartRate = isLive ? heartRate : lastWorkout?.peakHR ?? 0;
 
   React.useEffect(() => {
     if (lastFinishedWorkoutId) {
@@ -41,6 +58,17 @@ export default function HomeScreen() {
     }
   }, [lastFinishedWorkoutId, clearLastFinishedWorkout]);
 
+  React.useEffect(() => {
+    if (lastFinishedHikeId) {
+      const id = lastFinishedHikeId;
+      clearLastFinishedHike();
+      router.replace({
+        pathname: '/hike-summary',
+        params: { id },
+      });
+    }
+  }, [lastFinishedHikeId, clearLastFinishedHike]);
+
   const handleLogWeight = () => {
     if (Platform.OS === 'ios') {
       Alert.prompt(
@@ -50,7 +78,7 @@ export default function HomeScreen() {
           { text: 'Cancel', style: 'cancel' },
           { 
             text: 'Log', 
-            onPress: (val) => {
+            onPress: (val?: string) => {
               const num = parseFloat(val || '0');
               if (num > 0) addWeightLog(num, userProfile.weightUnit);
             }
@@ -138,8 +166,8 @@ export default function HomeScreen() {
   const chartConfig = {
     backgroundGradientFrom: colors.backgroundSecondary,
     backgroundGradientTo: colors.backgroundSecondary,
-    color: (opacity = 1) => `rgba(139, 195, 74, ${opacity})`, // colors.primary
-    labelColor: (opacity = 1) => `rgba(163, 172, 161, ${opacity})`, // colors.textTertiary
+    color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // colors.primary (coral)
+    labelColor: (opacity = 1) => `rgba(110, 118, 129, ${opacity})`, // colors.textTertiary
     strokeWidth: 2,
     barPercentage: 0.5,
     useShadowColorFromDataset: false,
@@ -165,7 +193,22 @@ export default function HomeScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.greeting}>Good evening</Text>
-          <Text style={styles.title}>Dashboard</Text>
+          <DayCounter startTimestamp={journeyStart} />
+        </View>
+
+        <View style={styles.heroBlock}>
+          <BpmHero
+            heartRate={heroHeartRate}
+            profile={userProfile}
+            connected={isLive}
+            subtitle={
+              isLive
+                ? `Live · ${connectedDevice?.name ?? 'Polar H10'}`
+                : lastWorkout?.peakHR
+                ? 'Last session peak'
+                : undefined
+            }
+          />
         </View>
 
         <ResumeWorkoutBanner />
@@ -175,6 +218,34 @@ export default function HomeScreen() {
           <Text style={styles.quickActionSubtitle}>
             Start a new workout now
           </Text>
+        </Pressable>
+
+        {/* Hiking Quick Action */}
+        <Pressable 
+          style={[styles.quickAction, styles.hikingQuickAction]} 
+          onPress={async () => {
+            if (activeHike) {
+              router.push('/active-hike');
+            } else {
+              router.push('/workout');
+            }
+          }}
+        >
+          <View style={styles.hikingQuickActionRow}>
+            <View>
+              <Text style={styles.hikingQuickActionTitle}>
+                {activeHike ? 'Active Hike' : hikeHistory.length > 0 ? 'Last Hike' : 'Go for a Hike?'}
+              </Text>
+              <Text style={styles.hikingQuickActionSubtitle}>
+                {activeHike 
+                  ? 'Hike in progress — Tap to resume' 
+                  : hikeHistory.length > 0 
+                    ? `${formatDistance(hikeHistory[0].totalDistance, userProfile.distanceUnit)} ${userProfile.distanceUnit} · ↑${formatElevation(hikeHistory[0].elevationGain, userProfile.distanceUnit)} ${elevationUnit(userProfile.distanceUnit)}` 
+                    : 'Start tracking GPS & HR now'}
+              </Text>
+            </View>
+            <Ionicons name="trail-sign" size={24} color="#10B981" />
+          </View>
         </Pressable>
 
         <View style={styles.weightSection}>
@@ -314,20 +385,45 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['5xl'],
   },
   header: {
-    marginBottom: spacing['3xl'],
+    marginBottom: spacing.xl,
+    gap: spacing.md,
   },
   greeting: {
-    ...textStyles.bodySmall,
-    marginBottom: spacing.xs,
+    ...textStyles.label,
+    color: colors.textTertiary,
   },
   title: {
     ...textStyles.h1,
+  },
+  heroBlock: {
+    alignItems: 'center',
+    marginBottom: spacing['3xl'],
   },
   quickAction: {
     backgroundColor: colors.primary,
     borderRadius: borderRadius.xl,
     padding: spacing['2xl'],
+    marginBottom: spacing.xl,
+  },
+  hikingQuickAction: {
+    backgroundColor: colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
     marginBottom: spacing['3xl'],
+  },
+  hikingQuickActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  hikingQuickActionTitle: {
+    ...textStyles.h4,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  hikingQuickActionSubtitle: {
+    ...textStyles.bodySmall,
+    color: colors.textSecondary,
   },
   quickActionTitle: {
     ...textStyles.h4,

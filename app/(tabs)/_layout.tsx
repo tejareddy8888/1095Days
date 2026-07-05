@@ -2,7 +2,11 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, tabBar, typography } from '@/constants/theme';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActiveWorkoutBanner from '@/components/workout/ActiveWorkoutBanner';
+import ActiveHikeBanner from '@/components/hiking/ActiveHikeBanner';
+import { useWorkoutStore } from '@/stores/workoutStore';
+import { useHikingStore } from '@/stores/hikingStore';
 
 type TabIconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -25,9 +29,19 @@ function TabBarIcon({ name, color, focused, isCenter }: TabBarIconProps) {
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const { activeWorkout } = useWorkoutStore();
+  const { activeHike } = useHikingStore();
+  const hasBanner = !!activeWorkout || !!activeHike;
+
   return (
     <View style={{ flex: 1 }}>
-      <ActiveWorkoutBanner />
+      {hasBanner && (
+        <View style={{ paddingTop: insets.top, backgroundColor: colors.backgroundSecondary }}>
+          <ActiveWorkoutBanner />
+          <ActiveHikeBanner />
+        </View>
+      )}
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: tabBar.activeColor,
@@ -42,6 +56,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
+          tabBarButtonTestID: 'home-tab',
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon
               name={focused ? 'home' : 'home-outline'}
@@ -55,6 +70,7 @@ export default function TabLayout() {
         name="history"
         options={{
           title: 'History',
+          tabBarButtonTestID: 'history-tab',
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon
               name={focused ? 'time' : 'time-outline'}
@@ -68,6 +84,8 @@ export default function TabLayout() {
         name="workout"
         options={{
           title: 'Workout',
+          tabBarButtonTestID: 'workout-tab',
+          tabBarAccessibilityLabel: 'Workout',
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon
               name="add"
@@ -83,6 +101,7 @@ export default function TabLayout() {
         name="exercises"
         options={{
           title: 'Exercises',
+          tabBarButtonTestID: 'exercises-tab',
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon
               name={focused ? 'barbell' : 'barbell-outline'}
@@ -96,6 +115,7 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: 'Settings',
+          tabBarButtonTestID: 'settings-tab',
           tabBarIcon: ({ color, focused }) => (
             <TabBarIcon
               name={focused ? 'settings' : 'settings-outline'}
@@ -120,8 +140,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   tabBarLabel: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: tabBar.labelSize,
     fontWeight: typography.fontWeight.medium,
+    letterSpacing: 0.3,
   },
   centerButton: {
     width: 52,

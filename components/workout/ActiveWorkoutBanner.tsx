@@ -36,6 +36,7 @@ export default function ActiveWorkoutBanner() {
     <Pressable 
       style={styles.container} 
       onPress={() => router.push('/active-workout')}
+      testID="active-workout-banner"
     >
       <View style={styles.left}>
         <View style={styles.iconContainer}>

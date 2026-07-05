@@ -1,4 +1,4 @@
-import notifee, { AndroidColor, AndroidImportance, TriggerType, RepeatFrequency, TimestampTrigger, EventType, AndroidAction } from '@notifee/react-native';
+import notifee, { AndroidColor, AndroidImportance, TriggerType, RepeatFrequency, TimestampTrigger, EventType, AndroidAction, AndroidForegroundServiceType } from '@notifee/react-native';
 import { Platform } from 'react-native';
 
 const CHANNEL_ID = 'workout-session';
@@ -48,22 +48,44 @@ export async function setupNotifications() {
 // Register background event handler
 if (Platform.OS !== 'web') {
   notifee.onBackgroundEvent(async ({ type, detail }) => {
-    const { action, notification } = detail;
+    const { pressAction, notification } = detail;
 
     if (type === EventType.ACTION_PRESS) {
-      // Use dynamic import to avoid circular dependency with workoutStore
-      const { useWorkoutStore } = await import('@/stores/workoutStore');
-      const store = useWorkoutStore.getState();
+      if (
+        pressAction?.id === NOTIFICATION_ACTIONS.PAUSE ||
+        pressAction?.id === NOTIFICATION_ACTIONS.RESUME ||
+        pressAction?.id === NOTIFICATION_ACTIONS.FINISH
+      ) {
+        // Use dynamic import to avoid circular dependency with workoutStore
+        const { useWorkoutStore } = await import('@/stores/workoutStore');
+        const store = useWorkoutStore.getState();
 
-      if (action?.id === NOTIFICATION_ACTIONS.PAUSE) {
-        store.pauseWorkout();
-      } else if (action?.id === NOTIFICATION_ACTIONS.RESUME) {
-        // Resume the most recent draft
-        if (store.draftWorkouts.length > 0) {
-          store.resumeWorkout(store.draftWorkouts[0].id);
+        if (pressAction?.id === NOTIFICATION_ACTIONS.PAUSE) {
+          store.pauseWorkout();
+        } else if (pressAction?.id === NOTIFICATION_ACTIONS.RESUME) {
+          // Resume the most recent draft
+          if (store.draftWorkouts.length > 0) {
+            store.resumeWorkout(store.draftWorkouts[0].id);
+          }
+        } else if (pressAction?.id === NOTIFICATION_ACTIONS.FINISH) {
+          store.finishWorkout();
         }
-      } else if (action?.id === NOTIFICATION_ACTIONS.FINISH) {
-        store.finishWorkout();
+      } else if (
+        pressAction?.id === HIKING_NOTIFICATION_ACTIONS.PAUSE ||
+        pressAction?.id === HIKING_NOTIFICATION_ACTIONS.RESUME ||
+        pressAction?.id === HIKING_NOTIFICATION_ACTIONS.FINISH
+      ) {
+        // Use dynamic import to avoid circular dependency with hikingStore
+        const { useHikingStore } = await import('@/stores/hikingStore');
+        const store = useHikingStore.getState();
+
+        if (pressAction?.id === HIKING_NOTIFICATION_ACTIONS.PAUSE) {
+          store.pauseHike();
+        } else if (pressAction?.id === HIKING_NOTIFICATION_ACTIONS.RESUME) {
+          store.resumeHike();
+        } else if (pressAction?.id === HIKING_NOTIFICATION_ACTIONS.FINISH) {
+          store.finishHike();
+        }
       }
     }
   });
@@ -124,7 +146,13 @@ export async function cancelWeightReminder() {
   }
 }
 
-export async function startWorkoutForegroundService(workoutName: string, heartRate?: number, isPaused = false, bodyOverride?: string) {
+export async function startWorkoutForegroundService(
+  workoutName: string, 
+  heartRate?: number, 
+  isPaused = false, 
+  bodyOverride?: string,
+  startedAt?: number
+) {
   if (Platform.OS === 'web') return;
 
   try {
@@ -169,10 +197,12 @@ export async function startWorkoutForegroundService(workoutName: string, heartRa
       android: {
         channelId: CHANNEL_ID,
         asForegroundService: true,
-        foregroundServiceTypes: ['health'], // Required for Android 14+
-        color: isPaused ? AndroidColor.GREY : AndroidColor.RED,
+        foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_HEALTH], // Required for Android 14+
+        color: isPaused ? AndroidColor.GRAY : AndroidColor.RED,
         colorized: true,
         ongoing: true,
+        showChronometer: !isPaused && !!startedAt,
+        timestamp: startedAt,
         pressAction: {
           id: 'default',
         },
@@ -201,5 +231,170 @@ export async function stopWorkoutForegroundService() {
     await notifee.cancelNotification('workout-notification');
   } catch (error) {
     console.error('Failed to stop foreground service:', error);
+  }
+}
+
+// ─── Hiking Foreground Service ─────────────────────────────────────
+
+const HIKING_CHANNEL_ID = 'hiking-session';
+
+export const HIKING_NOTIFICATION_ACTIONS = {
+  PAUSE: 'pause-hike',
+  RESUME: 'resume-hike',
+  FINISH: 'finish-hike',
+};
+
+export async function startHikingForegroundService(
+  hikeName: string,
+  heartRate?: number,
+  isPaused = false,
+  distance?: string,
+  elevation?: string,
+) {
+  if (Platform.OS === 'web') return;
+
+  try {
+    let body = 'Starting hike...';
+    if (isPaused) {
+      body = 'Hike Paused';
+    } else {
+      const parts: string[] = [];
+      if (heartRate) parts.push(`HR: ${heartRate} BPM`);
+      if (distance) parts.push(distance);
+      if (elevation) parts.push(`↑ ${elevation}`);
+      body = parts.length > 0 ? parts.join(' | ') : 'Tracking your hike...';
+    }
+
+    await notifee.createChannel({
+      id: HIKING_CHANNEL_ID,
+      name: 'Active Hiking Session',
+      lights: false,
+      vibration: false,
+      importance: AndroidImportance.LOW,
+    });
+
+    await notifee.requestPermission();
+
+    const actions: AndroidAction[] = [];
+    if (isPaused) {
+      actions.push({
+        title: 'Resume',
+        pressAction: { id: HIKING_NOTIFICATION_ACTIONS.RESUME },
+      });
+    } else {
+      actions.push({
+        title: 'Pause',
+        pressAction: { id: HIKING_NOTIFICATION_ACTIONS.PAUSE },
+      });
+    }
+    actions.push({
+      title: 'Finish',
+      pressAction: { id: HIKING_NOTIFICATION_ACTIONS.FINISH },
+    });
+
+    await notifee.displayNotification({
+      id: 'hiking-notification',
+      title: `🥾 ${hikeName || 'Hiking'}`,
+      body,
+      android: {
+        channelId: HIKING_CHANNEL_ID,
+        asForegroundService: true,
+        foregroundServiceTypes: [
+          AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_HEALTH,
+          AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_LOCATION,
+        ],
+        color: isPaused ? AndroidColor.GRAY : AndroidColor.GREEN,
+        colorized: true,
+        ongoing: true,
+        showChronometer: !isPaused,
+        timestamp: Date.now(),
+        pressAction: {
+          id: 'default',
+        },
+        actions,
+      },
+      ios: {
+        categoryId: isPaused ? 'workout_paused' : 'workout_active',
+        foregroundPresentationOptions: {
+          badge: true,
+          sound: false,
+          banner: true,
+          list: true,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to start hiking foreground service:', error);
+  }
+}
+
+export async function updateHikingNotification(
+  hikeName: string,
+  heartRate?: number,
+  distance?: string,
+  elevation?: string,
+) {
+  if (Platform.OS === 'web') return;
+
+  try {
+    const parts: string[] = [];
+    if (heartRate) parts.push(`HR: ${heartRate} BPM`);
+    if (distance) parts.push(distance);
+    if (elevation) parts.push(`↑ ${elevation}`);
+    const body = parts.length > 0 ? parts.join(' | ') : 'Tracking your hike...';
+
+    await notifee.displayNotification({
+      id: 'hiking-notification',
+      title: `🥾 ${hikeName || 'Hiking'}`,
+      body,
+      android: {
+        channelId: HIKING_CHANNEL_ID,
+        asForegroundService: true,
+        foregroundServiceTypes: [
+          AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_HEALTH,
+          AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_LOCATION,
+        ],
+        color: AndroidColor.GREEN,
+        colorized: true,
+        ongoing: true,
+        showChronometer: true,
+        timestamp: Date.now(),
+        pressAction: {
+          id: 'default',
+        },
+        actions: [
+          {
+            title: 'Pause',
+            pressAction: { id: HIKING_NOTIFICATION_ACTIONS.PAUSE },
+          },
+          {
+            title: 'Finish',
+            pressAction: { id: HIKING_NOTIFICATION_ACTIONS.FINISH },
+          },
+        ],
+      },
+      ios: {
+        categoryId: 'workout_active',
+        foregroundPresentationOptions: {
+          badge: true,
+          sound: false,
+          banner: false,
+          list: true,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to update hiking notification:', error);
+  }
+}
+
+export async function stopHikingForegroundService() {
+  if (Platform.OS === 'web') return;
+
+  try {
+    await notifee.stopForegroundService();
+    await notifee.cancelNotification('hiking-notification');
+  } catch (error) {
+    console.error('Failed to stop hiking foreground service:', error);
   }
 }

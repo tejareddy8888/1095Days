@@ -1,33 +1,64 @@
-import { Platform, AppState } from 'react-native';
-import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+import { useEffect } from 'react';
 import { Stack, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Notifications from 'expo-notifications';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import {
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_600SemiBold,
+  SpaceGrotesk_700Bold,
+} from '@expo-google-fonts/space-grotesk';
+import {
+  JetBrainsMono_500Medium,
+  JetBrainsMono_600SemiBold,
+  JetBrainsMono_700Bold,
+} from '@expo-google-fonts/jetbrains-mono';
 import { colors } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useBLEStore } from '@/stores/bleStore';
-import { useWorkoutStore } from '@/stores/workoutStore';
 import { setupNotifications } from '@/utils/notifications';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
     }),
   });
 }
 
+// Keep the native splash up until fonts + persisted state are ready.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function RootLayout() {
   const { isOnboarded, hydrated } = useSettingsStore();
   const { initialize } = useBLEStore();
-  const { pauseWorkout, activeWorkout } = useWorkoutStore();
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_600SemiBold,
+    JetBrainsMono_700Bold,
+  });
   const segments = useSegments();
   const router = useRouter();
   const navigationState = useRootNavigationState();
-  const appState = useRef(AppState.currentState);
 
   useEffect(() => {
     if (Platform.OS !== 'web') {
@@ -36,24 +67,11 @@ export default function RootLayout() {
     }
   }, [initialize]);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (
-        appState.current.match(/active/) &&
-        nextAppState.match(/inactive|background/)
-      ) {
-        // App is going into the background or inactive (e.g., closing/killing)
-        if (useWorkoutStore.getState().activeWorkout) {
-          pauseWorkout();
-        }
-      }
-      appState.current = nextAppState;
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [pauseWorkout]);
+  // Note: the workout intentionally keeps running when the app is backgrounded.
+  // The Notifee foreground service keeps tracking alive; HR is recorded via the
+  // BLE subscription in workoutStore (works in the background). Pausing is only
+  // user-initiated (notification action). A killed workout is still persisted
+  // and recoverable from the Workout tab's "Active — tap to resume" card.
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -86,6 +104,17 @@ export default function RootLayout() {
 
     return () => clearTimeout(timeout);
   }, [isOnboarded, hydrated, segments, navigationState?.key]);
+
+  // Reveal the app only once fonts and persisted state are both ready.
+  useEffect(() => {
+    if (fontsLoaded && hydrated) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, hydrated]);
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

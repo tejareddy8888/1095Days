@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors, spacing, borderRadius, textStyles } from '@/constants/theme';
+import { colors, spacing, borderRadius, textStyles, typography } from '@/constants/theme';
 
-type BadgeVariant = 'primary' | 'success' | 'warning' | 'error' | 'neutral';
+type BadgeVariant = 'primary' | 'success' | 'warning' | 'error' | 'neutral' | 'info';
 type BadgeSize = 'sm' | 'md';
 
 interface BadgeProps {
@@ -18,6 +18,7 @@ const variantColors: Record<BadgeVariant, { bg: string; text: string }> = {
   warning: { bg: colors.warningMuted, text: colors.warning },
   error: { bg: colors.errorMuted, text: colors.error },
   neutral: { bg: colors.backgroundTertiary, text: colors.textSecondary },
+  info: { bg: colors.infoMuted, text: colors.info },
 };
 
 export function Badge({ text, variant = 'primary', size = 'sm', style }: BadgeProps) {
@@ -53,12 +54,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   textSm: {
+    fontFamily: typography.fontFamily.bold,
     fontSize: textStyles.labelSmall.fontSize,
-    fontWeight: '600',
+    fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   textMd: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: textStyles.bodySmall.fontSize,
     fontWeight: '600',
   },

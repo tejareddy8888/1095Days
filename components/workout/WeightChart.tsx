@@ -41,8 +41,8 @@ export default function WeightChart({ history, unit }: WeightChartProps) {
   const chartConfig = {
     backgroundGradientFrom: colors.backgroundSecondary,
     backgroundGradientTo: colors.backgroundSecondary,
-    color: (opacity = 1) => `rgba(139, 195, 74, ${opacity})`, // colors.primary
-    labelColor: (opacity = 1) => `rgba(163, 172, 161, ${opacity})`, // colors.textTertiary
+    color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // colors.primary (coral)
+    labelColor: (opacity = 1) => `rgba(110, 118, 129, ${opacity})`, // colors.textTertiary
     strokeWidth: 2,
     propsForDots: {
       r: "4",

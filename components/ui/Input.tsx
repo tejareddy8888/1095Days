@@ -7,7 +7,7 @@ import {
   TextInputProps as RNTextInputProps,
   ViewStyle,
 } from 'react-native';
-import { colors, spacing, borderRadius, textStyles } from '@/constants/theme';
+import { colors, spacing, borderRadius, textStyles, typography } from '@/constants/theme';
 
 interface InputProps extends Omit<RNTextInputProps, 'style'> {
   label?: string;
@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     color: colors.textPrimary,
+    fontFamily: typography.fontFamily.regular,
     fontSize: textStyles.body.fontSize,
   },
   iconLeft: {

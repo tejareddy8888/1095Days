@@ -118,7 +118,7 @@ export default function PlateCalculatorModal({ visible, onClose, initialWeight }
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     padding: spacing.xl,
   },

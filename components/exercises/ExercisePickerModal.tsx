@@ -119,6 +119,7 @@ export default function ExercisePickerModal({
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCorrect={false}
+            testID="exercise-search-input"
           />
           {searchQuery !== '' && (
             <Pressable onPress={() => setSearchQuery('')}>
@@ -147,6 +148,7 @@ export default function ExercisePickerModal({
               <Pressable
                 style={[styles.exerciseRow, isSelected && styles.exerciseRowSelected]}
                 onPress={() => toggleSelection(item)}
+                testID={`exercise-row-${item.id}`}
               >
                 <View style={styles.exerciseInfo}>
                   <Text style={styles.exerciseName}>{item.name}</Text>
@@ -228,9 +230,9 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   searchInput: {
+    ...textStyles.body,
     flex: 1,
     color: colors.textPrimary,
-    ...textStyles.body,
   },
   selectionCount: {
     paddingHorizontal: spacing.lg,

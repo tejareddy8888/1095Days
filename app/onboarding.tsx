@@ -45,10 +45,10 @@ export default function OnboardingScreen() {
   const renderStep0 = () => (
     <View style={styles.stepContainer}>
       <View style={styles.iconCircle}>
-        <Ionicons name="fitness" size={60} color={colors.primary} />
+        <Ionicons name="heart" size={60} color={colors.live} />
       </View>
-      <Text style={styles.welcomeTitle}>Welcome to VibeCode Fitness</Text>
-      <Text style={styles.welcomeSub}>The ultimate workout tracker for athletes using Polar H10.</Text>
+      <Text style={styles.welcomeTitle}>1095 Days</Text>
+      <Text style={styles.welcomeSub}>Three years. One heartbeat at a time. A Polar H10 training log that lives entirely on your phone.</Text>
       
       <View style={styles.inputGroup}>
         <Text style={styles.label}>What's your name?</Text>
@@ -98,6 +98,7 @@ export default function OnboardingScreen() {
         {(['male', 'female', 'other'] as const).map((g) => (
           <Pressable
             key={g}
+            testID={`gender-select-${g}`}
             style={[styles.genderCard, gender === g && styles.genderCardActive]}
             onPress={() => setGender(g)}
           >

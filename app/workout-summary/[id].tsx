@@ -14,10 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LineChart } from 'react-native-chart-kit';
-import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
+import { colors, spacing, textStyles, borderRadius, typography } from '@/constants/theme';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui';
+import { ZoneSpectrumBar } from '@/components/workout/ZoneSpectrumBar';
+import { getHrZone } from '@/utils/hrZones';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -34,6 +37,7 @@ export default function WorkoutSummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { history, updateHistoryWorkout } = useWorkoutStore();
   const { getExerciseById } = useExerciseStore();
+  const { userProfile } = useSettingsStore();
 
   const workout = history.find((w) => w.id === id);
 
@@ -62,6 +66,17 @@ export default function WorkoutSummaryScreen() {
 
   const totalSets = workout.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
 
+  // Time-in-zone: bucket the gap before each reading into its HR zone.
+  const zoneSeconds = [0, 0, 0, 0, 0];
+  const hrReadings = workout.heartRateReadings ?? [];
+  for (let i = 1; i < hrReadings.length; i++) {
+    const dt = (hrReadings[i].timestamp - hrReadings[i - 1].timestamp) / 1000;
+    if (dt <= 0 || dt > 30) continue; // skip gaps / pauses
+    const z = getHrZone(hrReadings[i - 1].hr, userProfile).index;
+    if (z >= 1 && z <= 5) zoneSeconds[z - 1] += dt;
+  }
+  const hasZoneData = zoneSeconds.some((s) => s > 0);
+
   // HR Chart Data
   const hasHRData = (workout.heartRateReadings?.length || 0) > 2;
   let hrChartData = null;
@@ -75,7 +90,7 @@ export default function WorkoutSummaryScreen() {
       labels: sampled.map((_, i) => i % 5 === 0 ? `${i*5}s` : ''),
       datasets: [{
         data: sampled.map(r => r.hr),
-        color: (opacity = 1) => `rgba(239, 83, 80, ${opacity})`, // hrZone5
+        color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // live coral / hrZone5
       }]
     };
   }
@@ -156,7 +171,7 @@ export default function WorkoutSummaryScreen() {
                   chartConfig={{
                     backgroundGradientFrom: colors.backgroundSecondary,
                     backgroundGradientTo: colors.backgroundSecondary,
-                    color: (opacity = 1) => `rgba(239, 83, 80, ${opacity})`,
+                    color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`,
                     labelColor: (opacity = 1) => colors.textTertiary,
                     decimalPlaces: 0,
                     propsForDots: { r: "0" }, // hide dots for cleaner line
@@ -165,6 +180,14 @@ export default function WorkoutSummaryScreen() {
                   style={{ borderRadius: borderRadius.lg }}
                 />
               </View>
+            </View>
+          )}
+
+          {/* Time in Zone */}
+          {hasZoneData && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Time in Zone</Text>
+              <ZoneSpectrumBar seconds={zoneSeconds} />
             </View>
           )}
 
@@ -259,7 +282,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   statValue: {
-    ...textStyles.h3,
+    ...textStyles.dataMedium,
     color: colors.textPrimary,
   },
   section: {
@@ -296,13 +319,13 @@ const styles = StyleSheet.create({
   },
 
   notesInput: {
+    ...textStyles.body,
     backgroundColor: colors.backgroundSecondary,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     height: 120,
     textAlignVertical: 'top',
     color: colors.textPrimary,
-    ...textStyles.body,
     borderWidth: 1,
     borderColor: colors.border,
   },

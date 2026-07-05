@@ -94,6 +94,7 @@ export default function BleScannerModal({ visible, onClose }: BleScannerModalPro
                     connectedDevice?.id === item.id && styles.connectedDeviceRow,
                   ]}
                   onPress={() => handleConnect(item)}
+                  testID={`device-row-${item.id}`}
                 >
                   <View style={styles.deviceInfo}>
                     <Ionicons name="bluetooth" size={20} color={colors.primary} />
@@ -129,7 +130,7 @@ export default function BleScannerModal({ visible, onClose }: BleScannerModalPro
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: colors.overlay,
     justifyContent: 'flex-end',
   },
   content: {

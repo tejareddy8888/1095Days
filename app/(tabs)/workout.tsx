@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui';
 import { useTemplateStore } from '@/stores/templateStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
 import { useWorkoutStore } from '@/stores/workoutStore';
+import { useHikingStore } from '@/stores/hikingStore';
 import { Template } from '@/types';
 
 // ─── Template Card Component ──────────────────────────────────────────
@@ -41,6 +42,7 @@ function TemplateCard({ template, onPress, onQuickStart }: TemplateCardProps) {
     <Pressable 
       style={({ pressed }) => [styles.templateCard, pressed && styles.templateCardPressed]}
       onPress={() => onPress(template.id)}
+      testID={`template-card-${template.id}`}
     >
       <View style={styles.templateHeader}>
         <Text style={styles.templateName}>{template.name}</Text>
@@ -57,6 +59,7 @@ function TemplateCard({ template, onPress, onQuickStart }: TemplateCardProps) {
           variant="primary" 
           size="sm" 
           onPress={() => onQuickStart(template.id)} 
+          testID={`start-template-${template.id}`}
         />
       </View>
     </Pressable>
@@ -68,6 +71,7 @@ function TemplateCard({ template, onPress, onQuickStart }: TemplateCardProps) {
 export default function WorkoutScreen() {
   const { templates } = useTemplateStore();
   const { activeWorkout } = useWorkoutStore();
+  const { activeHike, startHike } = useHikingStore();
 
   const handleCreateTemplate = () => {
     router.push('/template/new');
@@ -81,6 +85,27 @@ export default function WorkoutScreen() {
     console.log('Start workout with template:', id);
     // TODO: implement start workout flow in Phase 3
     router.push(`/active-workout?templateId=${id}`);
+  };
+
+  const handleStartHike = async () => {
+    if (activeHike) {
+      router.push('/active-hike');
+      return;
+    }
+
+    if (activeWorkout) {
+      Alert.alert(
+        'Workout in Progress',
+        'You have an active workout. Please finish or discard it before starting a hike.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    const started = await startHike('Hike');
+    if (started) {
+      router.push('/active-hike');
+    }
   };
 
   return (
@@ -110,19 +135,47 @@ export default function WorkoutScreen() {
           </Pressable>
         )}
 
+        {/* Active Hike Quick Link */}
+        {activeHike && (
+          <Pressable 
+            style={[styles.activeWorkoutCard, { borderColor: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.05)', marginBottom: spacing.xl }]}
+            onPress={() => router.push('/active-hike')}
+          >
+            <View style={styles.activeWorkoutInfo}>
+              <Ionicons name="trail-sign" size={24} color="#10B981" />
+              <View>
+                <Text style={styles.activeWorkoutTitle}>Active Hike: {activeHike.name}</Text>
+                <Text style={[styles.activeWorkoutSub, { color: '#10B981' }]}>
+                  {activeHike.isPaused ? 'Paused — Tap to resume' : 'In Progress — Tap to view'}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          </Pressable>
+        )}
+
         {/* Quick Actions */}
         <View style={styles.quickActions}>
           <Text style={styles.sectionLabel}>Quick Start</Text>
-          <Button 
-            title="Start Empty Workout" 
-            variant="primary"
-            icon={<Ionicons name="add" size={20} color={colors.textInverse} />}
-            onPress={() => {
-              console.log('Start empty workout');
-              router.push('/active-workout');
-            }}
-            style={styles.startEmptyButton}
-          />
+          <View style={{ gap: spacing.md }}>
+            <Button 
+              title="Start Empty Workout" 
+              variant="primary"
+              icon={<Ionicons name="add" size={20} color={colors.textInverse} />}
+              onPress={() => {
+                console.log('Start empty workout');
+                router.push('/active-workout');
+              }}
+              style={styles.startEmptyButton}
+            />
+            <Button 
+              title="Start GPS Hike" 
+              variant="secondary"
+              icon={<Ionicons name="trail-sign-outline" size={20} color={colors.textPrimary} />}
+              onPress={handleStartHike}
+              style={styles.startEmptyButton}
+            />
+          </View>
         </View>
 
         {/* Templates Section */}

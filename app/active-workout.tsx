@@ -20,7 +20,7 @@ import DraggableFlatList, {
 } from 'react-native-draggable-flatlist';
 import { Swipeable } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
-import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
+import { colors, spacing, textStyles, borderRadius, typography, setTypeColors } from '@/constants/theme';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
 import { useTemplateStore } from '@/stores/templateStore';
@@ -96,12 +96,12 @@ function SetRow({ setInfo, prevSet, workoutExerciseId, isCardio, onUpdate, onRem
 
   const getTypeColor = () => {
     switch (type) {
-      case 'warmup': return colors.textTertiary;
-      case 'topset': return '#FF9800';
-      case 'dropset': return '#E91E63';
-      case 'failure': return colors.error;
-      case 'myoreps': return '#9C27B0';
-      default: return colors.textSecondary;
+      case 'warmup': return setTypeColors.warmup;
+      case 'topset': return setTypeColors.topset;
+      case 'dropset': return setTypeColors.dropset;
+      case 'failure': return setTypeColors.failure;
+      case 'myoreps': return setTypeColors.myoreps;
+      default: return setTypeColors.normal;
     }
   };
 
@@ -295,18 +295,18 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc, drag, isActive }
 
       {/* Table Headers */}
       <View style={styles.tableHeader}>
-        <Text style={styles.colHeaderSet}>Set</Text>
-        <Text style={styles.colHeaderPrev}>Previous</Text>
+        <Text style={styles.colHeaderSet} numberOfLines={1}>Set</Text>
+        <Text style={styles.colHeaderPrev} numberOfLines={1}>Prev</Text>
         <View style={styles.colHeaderInputs}>
           {isCardio ? (
             <>
-              <Text style={styles.colHeaderLabel}>Time</Text>
-              <Text style={styles.colHeaderLabel}>{userProfile.distanceUnit}</Text>
+              <Text style={styles.colHeaderLabel} numberOfLines={1}>Time</Text>
+              <Text style={styles.colHeaderLabel} numberOfLines={1}>{userProfile.distanceUnit}</Text>
             </>
           ) : (
             <>
-              <Text style={styles.colHeaderLabel}>Weight</Text>
-              <Text style={styles.colHeaderLabel}>Reps</Text>
+              <Text style={styles.colHeaderLabel} numberOfLines={1}>Weight</Text>
+              <Text style={styles.colHeaderLabel} numberOfLines={1}>Reps</Text>
             </>
           )}
         </View>
@@ -355,7 +355,6 @@ export default function ActiveWorkoutScreen() {
     discardWorkout,
     updateActiveWorkout,
     addExerciseToActiveWorkout,
-    addHeartRateReading,
     reorderExercises,
   } = useWorkoutStore();
   const { getTemplateById } = useTemplateStore();
@@ -374,14 +373,17 @@ export default function ActiveWorkoutScreen() {
         const template = getTemplateById(templateId);
         if (template) {
           startWorkoutFromTemplate(template);
-          startWorkoutForegroundService(template.name);
+          const newWk = useWorkoutStore.getState().activeWorkout;
+          startWorkoutForegroundService(template.name, undefined, false, undefined, newWk?.startedAt);
         } else {
           startEmptyWorkout(); // fallback
-          startWorkoutForegroundService('Empty Workout');
+          const newWk = useWorkoutStore.getState().activeWorkout;
+          startWorkoutForegroundService('Empty Workout', undefined, false, undefined, newWk?.startedAt);
         }
       } else {
         startEmptyWorkout();
-        startWorkoutForegroundService('Quick Workout');
+        const newWk = useWorkoutStore.getState().activeWorkout;
+        startWorkoutForegroundService('Quick Workout', undefined, false, undefined, newWk?.startedAt);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -399,15 +401,23 @@ export default function ActiveWorkoutScreen() {
           const { exercises: dbExercises } = useExerciseStore.getState();
           const currentWkEx = activeWorkout.exercises[activeWorkout.exercises.length - 1];
           const dbEx = dbExercises.find(e => e.id === currentWkEx?.exerciseId);
-          startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', undefined, false, dbEx?.name);
+          startWorkoutForegroundService(
+            activeWorkout.name || 'Quick Workout', 
+            undefined, 
+            false, 
+            dbEx?.name,
+            activeWorkout.startedAt + (activeWorkout.totalPausedDuration || 0)
+          );
         }
       }, 1000);
       return () => clearInterval(interval);
     }
   }, [activeWorkout, recoveryMode.active, connectedDevice, heartRate]);
 
-  // HR Recording (every 5s) and Notification Update
+  // Notification Update. HR recording lives in workoutStore's BLE subscription
+  // (not a screen timer) so it keeps recording while the app is backgrounded.
   useEffect(() => {
+    if (Platform.OS === 'ios') return; // Skip constant updates on iOS to avoid notification flooding
     if (activeWorkout && connectedDevice && heartRate > 0) {
       // Get current exercise name
       const { exercises: dbExercises } = useExerciseStore.getState();
@@ -418,18 +428,13 @@ export default function ActiveWorkoutScreen() {
       const body = `HR: ${heartRate} BPM${exerciseName ? ` | ${exerciseName}` : ''}`;
 
       // Update notification immediately when HR changes (throttled by OS/library)
-      startWorkoutForegroundService(activeWorkout.name || 'Quick Workout', heartRate, false, body);
-
-      const interval = setInterval(() => {
-        const { rrIntervals, clearRRIntervals } = useBLEStore.getState();
-        addHeartRateReading({
-          timestamp: Date.now(),
-          hr: heartRate,
-          rrIntervals: [...rrIntervals],
-        });
-        clearRRIntervals();
-      }, 5000);
-      return () => clearInterval(interval);
+      startWorkoutForegroundService(
+        activeWorkout.name || 'Quick Workout',
+        heartRate,
+        false,
+        body,
+        activeWorkout.startedAt + (activeWorkout.totalPausedDuration || 0)
+      );
     }
   }, [activeWorkout, connectedDevice, heartRate]);
 
@@ -520,7 +525,7 @@ export default function ActiveWorkoutScreen() {
           </Pressable>
           <View style={styles.timerContainer}>
             <Ionicons name="time" size={22} color={colors.primary} />
-            <Text style={styles.timerText}>{timerDisplay}</Text>
+            <Text style={styles.timerText} testID="active-workout-timer">{timerDisplay}</Text>
           </View>
           <LiveHeartRate />
         </View>
@@ -553,13 +558,24 @@ export default function ActiveWorkoutScreen() {
             />
           }
           ListFooterComponent={
-            <Button
-              title="Add Exercise"
-              variant="secondary"
-              icon={<Ionicons name="add" size={18} color={colors.primary} />}
-              onPress={() => setShowPicker(true)}
-              style={styles.globalAddButton}
-            />
+            <View style={styles.footerButtonsContainer}>
+              <Button
+                title="Add Exercise"
+                variant="secondary"
+                icon={<Ionicons name="add" size={18} color={colors.primary} />}
+                onPress={() => setShowPicker(true)}
+                style={styles.globalAddButton}
+                testID="add-exercise-button"
+              />
+              <Button
+                title="Discard Workout"
+                variant="danger"
+                icon={<Ionicons name="trash-outline" size={18} color={colors.white} />}
+                onPress={handleCancel}
+                style={styles.discardButton}
+                testID="discard-workout-button"
+              />
+            </View>
           }
           contentContainerStyle={styles.content}
           style={styles.list}
@@ -677,6 +693,13 @@ const styles = StyleSheet.create({
   globalAddButton: {
     marginTop: spacing.md,
   },
+  footerButtonsContainer: {
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  discardButton: {
+    marginTop: spacing.xs,
+  },
   // Exercise Card
   exerciseCard: {
     backgroundColor: colors.backgroundSecondary,
@@ -713,7 +736,7 @@ const styles = StyleSheet.create({
   },
   exerciseName: {
     ...textStyles.h4,
-    color: colors.primary,
+    color: colors.textPrimary,
     flex: 1,
   },
   autoFillButton: {
@@ -766,10 +789,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryMuted,
   },
   setNumber: {
-    ...textStyles.bodySmall,
+    ...textStyles.dataSmall,
     color: colors.textSecondary,
     textAlign: 'center',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   setNumberContainer: {
     width: 32,
@@ -778,11 +801,11 @@ const styles = StyleSheet.create({
     marginRight: spacing.xs,
   },
   setPrevious: {
-    ...textStyles.bodySmall,
+    fontFamily: typography.fontFamily.mono,
+    fontSize: typography.fontSize.sm,
     color: colors.textTertiary,
     flex: 1.2,
     textAlign: 'center',
-    fontStyle: 'italic',
   },
   inputsBlock: {
     flexDirection: 'row',
@@ -802,7 +825,8 @@ const styles = StyleSheet.create({
   weightInputContainer: {},
   cellInput: {
     flex: 1,
-    ...textStyles.body,
+    fontFamily: typography.fontFamily.monoSemibold,
+    fontSize: typography.fontSize.lg,
     fontWeight: '600',
     textAlign: 'center',
     color: colors.textPrimary,
@@ -878,7 +902,7 @@ const styles = StyleSheet.create({
   },
   recoveryOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
   },

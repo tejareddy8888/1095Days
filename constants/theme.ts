@@ -1,57 +1,90 @@
-// FitnessTracker Design System
-// Inspired by Strong App + Hevy dark themes with premium blue accents
+// 1095 Days Design System — "Heart-Rate Instrument"
+// Deep charcoal surfaces, a coral heartbeat anchor, and the HR-zone
+// spectrum as the functional color language. Numeric readouts are set in a
+// monospace face so digits read like a monitor and never jitter.
 
 /**
- * Color palette — Dark theme with electric blue accent.
- * Near-black backgrounds, blue-gray cards, cyan highlights.
+ * Color palette — dark "instrument" theme.
+ * Ink → surface → elevated form three depth layers. The coral `primary`/`live`
+ * anchor is the heartbeat; the HR-zone spectrum (hrZone1..5) carries intensity.
  */
 export const colors = {
-  // Backgrounds
-  background: '#0A0A0A',         // Near black primary
-  backgroundSecondary: '#1A1A1E', // Dark blue-gray for cards
-  backgroundTertiary: '#252532',  // Card hover / elevated surfaces
-  backgroundElevated: '#000000',  // Modal, sheet overlays
+  // Backgrounds (depth layers)
+  background: '#0C0D10',          // Ink — app background (OLED-friendly)
+  backgroundSecondary: '#15171C', // Surface — cards
+  backgroundTertiary: '#1E2128',  // Elevated — raised cards, inputs, sheets
+  backgroundElevated: '#0A0B0E',  // Sheet/modal backdrop (deepest)
 
-  // Accent / Brand
-  primary: '#00BFA6',            // Teal/Cyan — primary actions
-  primaryDark: '#008F76',        // Pressed state
-  primaryLight: '#33CFA9',       // Hover / subtle accents
-  primaryMuted: 'rgba(0, 191, 166, 0.15)', // Backgrounds with tint
+  // Accent / Brand — the heartbeat
+  primary: '#FF4D5E',            // Coral — primary actions / live / record
+  primaryDark: '#E23B4B',        // Pressed state
+  primaryLight: '#FF6B7A',       // Hover / subtle accents
+  primaryMuted: 'rgba(255, 77, 94, 0.15)', // Tinted backgrounds
+
+  // Semantic alias for the heartbeat / live HR signal
+  live: '#FF4D5E',
+  liveMuted: 'rgba(255, 77, 94, 0.15)',
 
   // Success / PR celebration
-  success: '#00E676',
-  successMuted: 'rgba(0, 230, 118, 0.15)',
+  success: '#46C26B',
+  successMuted: 'rgba(70, 194, 107, 0.15)',
 
   // Warning / Caution
-  warning: '#FFB300',
-  warningMuted: 'rgba(255, 179, 0, 0.15)',
+  warning: '#E8A93B',
+  warningMuted: 'rgba(232, 169, 59, 0.15)',
 
-  // Error / Destructive
-  error: '#FF5252',
-  errorMuted: 'rgba(255, 82, 82, 0.15)',
+  // Error / Destructive (distinct crimson so red CTAs ≠ errors)
+  error: '#E5484D',
+  errorMuted: 'rgba(229, 72, 77, 0.15)',
+
+  // Info
+  info: '#5B8DEF',
+  infoMuted: 'rgba(91, 141, 239, 0.15)',
 
   // Text
-  textPrimary: '#E0E0E0',        // Light gray main text
-  textSecondary: '#B0B0B0',      // Medium gray labels
-  textTertiary: '#808080',       // Light gray ghost text
-  textInverse: '#0A0A0A',        // Dark text on cyan backgrounds
+  textPrimary: '#F2F4F7',        // Near-white main text
+  textSecondary: '#A3ABB6',      // Muted labels
+  textTertiary: '#6E7681',       // Ghost text / placeholders / inactive
+  textInverse: '#FFFFFF',        // Text on coral / colored fills
 
   // Borders & Dividers
-  border: '#333333',
-  borderLight: '#404040',
+  border: '#2A2E37',
+  borderLight: '#3A3F4A',
 
-  // Heart Rate Zones (Polar integration)
-  hrZone1: '#4FC3F7',  // Rest / Very Light
-  hrZone2: '#81C784',  // Light / Fat Burn
-  hrZone3: '#FFEB3B',  // Moderate
-  hrZone4: '#FF9800',  // Hard / Cardio
-  hrZone5: '#F44336',  // Max / Peak
+  // Heart Rate Zones (Polar H10) — the functional intensity spectrum
+  hrZone1: '#4F8DF7',  // Recovery / Very Light (blue)
+  hrZone2: '#2FB6A3',  // Easy / Fat Burn (teal)
+  hrZone3: '#E8C13B',  // Aerobic / Moderate (amber)
+  hrZone4: '#F0883E',  // Hard / Cardio (orange)
+  hrZone5: '#FF4D5E',  // Max / Peak (red — ties to the heartbeat)
 
   // Miscellaneous
-  overlay: 'rgba(0, 0, 0, 0.8)',
+  overlay: 'rgba(0, 0, 0, 0.7)',
   transparent: 'transparent',
   white: '#FFFFFF',
   black: '#000000',
+} as const;
+
+/** Ordered HR-zone spectrum for bars, rings and legends. */
+export const hrZoneSpectrum = [
+  colors.hrZone1,
+  colors.hrZone2,
+  colors.hrZone3,
+  colors.hrZone4,
+  colors.hrZone5,
+] as const;
+
+/**
+ * Set-type indicator colors. Deliberately outside the HR-zone spectrum
+ * (pink/purple) so a set marker is never confused with an intensity zone.
+ */
+export const setTypeColors = {
+  normal: colors.textSecondary,
+  warmup: colors.textTertiary,
+  topset: colors.warning,   // amber
+  dropset: '#E0556E',       // pink
+  failure: colors.error,    // crimson
+  myoreps: '#A06CD5',       // purple
 } as const;
 
 /**
@@ -87,15 +120,28 @@ export const borderRadius = {
 } as const;
 
 /**
- * Typography scale — Using system fonts initially, Google Fonts (Inter) added later.
+ * Typography — three roles:
+ *   display → Space Grotesk (headings, titles, big labels)
+ *   data    → JetBrains Mono (BPM, weights, reps, timers — tabular numerics)
+ *   body    → Inter (body, labels, buttons)
+ * Loaded via @expo-google-fonts in app/_layout.tsx.
  */
 export const typography = {
   // Font families
   fontFamily: {
-    regular: 'System',
-    medium: 'System',
-    semibold: 'System',
-    bold: 'System',
+    // Body / UI (Inter)
+    regular: 'Inter_400Regular',
+    medium: 'Inter_500Medium',
+    semibold: 'Inter_600SemiBold',
+    bold: 'Inter_700Bold',
+    // Display (Space Grotesk)
+    display: 'SpaceGrotesk_600SemiBold',
+    displayMedium: 'SpaceGrotesk_500Medium',
+    displayBold: 'SpaceGrotesk_700Bold',
+    // Data / numeric (JetBrains Mono)
+    mono: 'JetBrainsMono_500Medium',
+    monoSemibold: 'JetBrainsMono_600SemiBold',
+    monoBold: 'JetBrainsMono_700Bold',
   },
 
   // Font sizes
@@ -109,6 +155,7 @@ export const typography = {
     '3xl': 30,
     '4xl': 36,
     '5xl': 48,
+    '6xl': 64,
   },
 
   // Line heights
@@ -118,7 +165,7 @@ export const typography = {
     relaxed: 1.6,
   },
 
-  // Font weights
+  // Font weights (fallback when custom fonts aren't yet loaded)
   fontWeight: {
     regular: '400' as const,
     medium: '500' as const,
@@ -132,85 +179,116 @@ export const typography = {
  * Pre-composed text styles for common usage.
  */
 export const textStyles = {
-  // Headings
+  // Headings (Space Grotesk)
   h1: {
+    fontFamily: typography.fontFamily.displayBold,
     fontSize: typography.fontSize['4xl'],
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
     lineHeight: typography.fontSize['4xl'] * typography.lineHeight.tight,
   },
   h2: {
+    fontFamily: typography.fontFamily.displayBold,
     fontSize: typography.fontSize['3xl'],
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
     lineHeight: typography.fontSize['3xl'] * typography.lineHeight.tight,
   },
   h3: {
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.fontSize['2xl'],
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     lineHeight: typography.fontSize['2xl'] * typography.lineHeight.tight,
   },
   h4: {
+    fontFamily: typography.fontFamily.display,
     fontSize: typography.fontSize.xl,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textPrimary,
     lineHeight: typography.fontSize.xl * typography.lineHeight.normal,
   },
 
-  // Body text
+  // Body text (Inter)
   body: {
+    fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.md,
     fontWeight: typography.fontWeight.regular,
     color: colors.textPrimary,
     lineHeight: typography.fontSize.md * typography.lineHeight.normal,
   },
   bodySmall: {
+    fontFamily: typography.fontFamily.regular,
     fontSize: typography.fontSize.sm,
     fontWeight: typography.fontWeight.regular,
     color: colors.textSecondary,
     lineHeight: typography.fontSize.sm * typography.lineHeight.normal,
   },
 
-  // Labels
+  // Labels / eyebrows (Inter, uppercase)
   label: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.sm,
-    fontWeight: typography.fontWeight.medium,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textSecondary,
     textTransform: 'uppercase' as const,
     letterSpacing: 0.8,
   },
   labelSmall: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.xs,
-    fontWeight: typography.fontWeight.medium,
+    fontWeight: typography.fontWeight.semibold,
     color: colors.textTertiary,
     textTransform: 'uppercase' as const,
     letterSpacing: 1,
   },
 
-  // Data display
+  // Data display (JetBrains Mono — tabular monitor readouts)
+  dataHuge: {
+    fontFamily: typography.fontFamily.monoBold,
+    fontSize: typography.fontSize['6xl'],
+    fontWeight: typography.fontWeight.bold,
+    color: colors.textPrimary,
+  },
   dataLarge: {
+    fontFamily: typography.fontFamily.monoBold,
     fontSize: typography.fontSize['5xl'],
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
   },
   dataMedium: {
+    fontFamily: typography.fontFamily.monoSemibold,
     fontSize: typography.fontSize['2xl'],
     fontWeight: typography.fontWeight.bold,
     color: colors.textPrimary,
   },
+  dataSmall: {
+    fontFamily: typography.fontFamily.mono,
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.medium,
+    color: colors.textPrimary,
+  },
 
-  // Buttons
+  // Buttons (Inter)
   button: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.lg,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textInverse,
   },
   buttonSmall: {
+    fontFamily: typography.fontFamily.semibold,
     fontSize: typography.fontSize.md,
     fontWeight: typography.fontWeight.semibold,
     color: colors.textInverse,
   },
+} as const;
+
+/** The Google Font modules used by the app, for useFonts() in _layout. */
+export const fontAssets = {
+  display: ['SpaceGrotesk_500Medium', 'SpaceGrotesk_600SemiBold', 'SpaceGrotesk_700Bold'],
+  data: ['JetBrainsMono_500Medium', 'JetBrainsMono_600SemiBold', 'JetBrainsMono_700Bold'],
+  body: ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold'],
 } as const;
 
 /**
@@ -220,29 +298,29 @@ export const shadows = {
   sm: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.3,
     shadowRadius: 2,
     elevation: 2,
   },
   md: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
     elevation: 4,
   },
   lg: {
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
     elevation: 8,
   },
   glow: {
-    shadowColor: colors.primary,
+    shadowColor: colors.live,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
     elevation: 8,
   },
 } as const;
@@ -279,10 +357,12 @@ export const tabBar = {
  */
 const theme = {
   colors,
+  hrZoneSpectrum,
   spacing,
   borderRadius,
   typography,
   textStyles,
+  fontAssets,
   shadows,
   animation,
   tabBar,

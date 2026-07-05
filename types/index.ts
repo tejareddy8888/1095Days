@@ -128,6 +128,7 @@ export interface WorkoutSet {
   restTime?: number; // seconds
   timestamp?: number;
   rir?: number; // Reps in Reserve
+  rpe?: number; // Rate of Perceived Exertion (1-10)
 }
 
 export interface WorkoutExercise {
@@ -153,6 +154,7 @@ export interface Workout {
   recoveryHR?: number;
   peakHR?: number;
   hrvRMSSD?: number;
+  rpe?: number; // Session RPE (1-10)
   isDraft?: boolean;
   pausedAt?: number;
   totalPausedDuration?: number; // total milliseconds paused
@@ -200,4 +202,49 @@ export interface PersonalRecord {
   value: number;
   date: number;
   workoutId: string;
+}
+
+// ─── Hiking / GPS Types ────────────────────────────────────────────
+
+export interface GpsCoordinate {
+  latitude: number;
+  longitude: number;
+  altitude: number | null;       // meters above sea level (from GPS or barometer)
+  timestamp: number;             // epoch ms
+  speed: number | null;          // m/s
+  accuracy: number | null;       // horizontal accuracy in meters
+}
+
+export interface HikeData {
+  id: string;                    // hk_xxxxx
+  name: string;
+  startedAt: number;
+  completedAt?: number;
+  duration?: number;             // seconds (excluding paused time)
+
+  // GPS data
+  route: GpsCoordinate[];        // Full GPS track
+  totalDistance: number;          // meters
+  elevationGain: number;         // meters
+  elevationLoss: number;         // meters
+  maxAltitude: number | null;
+  minAltitude: number | null;
+  currentAltitude: number | null;
+  averageSpeed: number;          // m/s
+  currentSpeed: number;          // m/s
+  averagePace: number;           // seconds per km
+
+  // HR data (same pipeline as gym workouts)
+  heartRateReadings: HeartRateReading[];
+  averageHeartRate?: number;
+  peakHR?: number;
+  calories?: number;
+  trimp?: number;
+  hrvRMSSD?: number;
+
+  // State
+  isPaused: boolean;
+  pausedAt?: number;
+  totalPausedDuration: number;   // ms
+  notes?: string;
 }

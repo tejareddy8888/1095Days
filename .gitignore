@@ -45,3 +45,6 @@ yarn-error.*
 
 .ai/
 .npm/
+
+.claude/
+.maestro/

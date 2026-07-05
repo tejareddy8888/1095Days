@@ -4,9 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Calendar } from 'react-native-calendars';
-import { colors, spacing, textStyles, borderRadius, shadows } from '@/constants/theme';
+import { colors, spacing, textStyles, borderRadius, shadows, typography } from '@/constants/theme';
 import { useWorkoutStore } from '@/stores/workoutStore';
 import { useExerciseStore } from '@/stores/exerciseStore';
+import { useHikingStore } from '@/stores/hikingStore';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { formatDistance, formatElevation, elevationUnit } from '@/utils/gps';
 import { Workout } from '@/types';
 
 function formatDate(timestamp: number) {
@@ -25,17 +28,26 @@ function getIsoDate(timestamp: number) {
 
 export default function HistoryScreen() {
   const { history } = useWorkoutStore();
+  const { hikeHistory } = useHikingStore();
   const { getExerciseById } = useExerciseStore();
+  const { userProfile } = useSettingsStore();
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [selectedDate, setSelectedDate] = useState(getIsoDate(Date.now()));
 
+  // Unify history items sorted chronologically
+  const combinedHistory = useMemo(() => {
+    const workouts = history.map((w) => ({ ...w, type: 'workout' as const }));
+    const hikes = hikeHistory.map((h) => ({ ...h, type: 'hike' as const }));
+    return [...workouts, ...hikes].sort((a, b) => b.startedAt - a.startedAt);
+  }, [history, hikeHistory]);
+
   const markedDates = useMemo(() => {
     const marks: any = {};
-    history.forEach((wk) => {
-      const date = getIsoDate(wk.completedAt || wk.startedAt);
+    combinedHistory.forEach((item) => {
+      const date = getIsoDate(item.completedAt || item.startedAt);
       marks[date] = { 
         marked: true, 
-        dotColor: colors.primary,
+        dotColor: item.type === 'hike' ? '#10B981' : colors.primary,
       };
     });
     
@@ -54,61 +66,123 @@ export default function HistoryScreen() {
     }
     
     return marks;
-  }, [history, selectedDate]);
+  }, [combinedHistory, selectedDate]);
 
   const filteredHistory = useMemo(() => {
-    if (viewMode === 'list') return history;
-    return history.filter((wk) => getIsoDate(wk.completedAt || wk.startedAt) === selectedDate);
-  }, [history, viewMode, selectedDate]);
+    if (viewMode === 'list') return combinedHistory;
+    return combinedHistory.filter((item) => getIsoDate(item.completedAt || item.startedAt) === selectedDate);
+  }, [combinedHistory, viewMode, selectedDate]);
 
-  const renderWorkoutCard = (workout: Workout) => (
-    <Pressable
-      key={workout.id}
-      style={styles.workoutCard}
-      onPress={() => router.push({
-        pathname: '/workout-summary/[id]',
-        params: { id: workout.id }
-      })}
-    >
-      <View style={styles.cardHeader}>
-        <View>
-          <Text style={styles.workoutName}>
-            {workout.name || 'Untitled Workout'}
-          </Text>
-          <Text style={styles.workoutDate}>
-            {formatDate(workout.completedAt || workout.startedAt)}
+  const renderHistoryItem = (item: any) => {
+    const isHike = item.type === 'hike';
+    
+    if (isHike) {
+      return (
+        <Pressable
+          key={item.id}
+          style={styles.workoutCard}
+          onPress={() => router.push({
+            pathname: '/hike-summary',
+            params: { id: item.id }
+          })}
+        >
+          <View style={styles.cardHeader}>
+            <View>
+              <Text style={[styles.workoutName, { color: '#10B981' }]}>
+                {item.name || 'Hike'}
+              </Text>
+              <Text style={styles.workoutDate}>
+                {formatDate(item.completedAt || item.startedAt)}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          </View>
+
+          <View style={styles.exercisePreview}>
+            <Text style={styles.exerciseText} numberOfLines={1}>
+              {item.notes || 'GPS tracked hike with Polar H10'}
+            </Text>
+          </View>
+
+          <View style={styles.cardFooter}>
+            <View style={styles.stat}>
+              <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
+              <Text style={styles.statText}>
+                {Math.floor((item.duration || 0) / 60)}m
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Ionicons name="footsteps-outline" size={14} color="#10B981" />
+              <Text style={styles.statText}>
+                {formatDistance(item.totalDistance, userProfile.distanceUnit)} {userProfile.distanceUnit}
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Ionicons name="trending-up-outline" size={14} color={colors.textSecondary} />
+              <Text style={styles.statText}>
+                +{formatElevation(item.elevationGain, userProfile.distanceUnit)} {elevationUnit(userProfile.distanceUnit)}
+              </Text>
+            </View>
+            {item.averageHeartRate && (
+              <View style={styles.stat}>
+                <Ionicons name="heart-outline" size={14} color={colors.primary} />
+                <Text style={styles.statText}>{item.averageHeartRate} BPM</Text>
+              </View>
+            )}
+          </View>
+        </Pressable>
+      );
+    }
+
+    return (
+      <Pressable
+        key={item.id}
+        style={styles.workoutCard}
+        onPress={() => router.push({
+          pathname: '/workout-summary/[id]',
+          params: { id: item.id }
+        })}
+      >
+        <View style={styles.cardHeader}>
+          <View>
+            <Text style={styles.workoutName}>
+              {item.name || 'Untitled Workout'}
+            </Text>
+            <Text style={styles.workoutDate}>
+              {formatDate(item.completedAt || item.startedAt)}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+        </View>
+
+        <View style={styles.exercisePreview}>
+          <Text style={styles.exerciseText} numberOfLines={1}>
+            {item.exercises.map((ex: any) => getExerciseById(ex.exerciseId)?.name).join(', ')}
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
-      </View>
 
-      <View style={styles.exercisePreview}>
-        <Text style={styles.exerciseText} numberOfLines={1}>
-          {workout.exercises.map((ex) => getExerciseById(ex.exerciseId)?.name).join(', ')}
-        </Text>
-      </View>
-
-      <View style={styles.cardFooter}>
-        <View style={styles.stat}>
-          <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
-          <Text style={styles.statText}>
-            {Math.floor((workout.duration || 0) / 60)}m
-          </Text>
+        <View style={styles.cardFooter}>
+          <View style={styles.stat}>
+            <Ionicons name="time-outline" size={14} color={colors.textSecondary} />
+            <Text style={styles.statText}>
+              {Math.floor((item.duration || 0) / 60)}m
+            </Text>
+          </View>
+          {(item.calories || 0) > 0 && (
+            <View style={styles.stat}>
+              <Ionicons name="flame-outline" size={14} color={colors.primary} />
+              <Text style={styles.statText}>{item.calories} kcal</Text>
+            </View>
+          )}
+          {item.rpe !== undefined && item.rpe !== null && (
+            <View style={styles.stat}>
+              <Text style={styles.statText}>RPE {item.rpe}</Text>
+            </View>
+          )}
         </View>
-        {(workout.calories || 0) > 0 && (
-          <View style={styles.stat}>
-            <Ionicons name="flame-outline" size={14} color={colors.primary} />
-            <Text style={styles.statText}>{workout.calories} kcal</Text>
-          </View>
-        )}
-        {workout.rpe !== undefined && workout.rpe !== null && (
-          <View style={styles.stat}>
-            <Text style={styles.statText}>RPE {workout.rpe}</Text>
-          </View>
-        )}
-      </View>
-    </Pressable>
-  );
+      </Pressable>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -138,20 +212,23 @@ export default function HistoryScreen() {
               calendarBackground: colors.background,
               textSectionTitleColor: colors.textTertiary,
               selectedDayBackgroundColor: colors.primary,
-              selectedDayTextColor: '#ffffff',
+              selectedDayTextColor: colors.white,
               todayTextColor: colors.primary,
               dayTextColor: colors.textSecondary,
               textDisabledColor: colors.border,
               dotColor: colors.primary,
-              selectedDotColor: '#ffffff',
+              selectedDotColor: colors.white,
               arrowColor: colors.primary,
-              monthTextColor: colors.textSecondary,
+              monthTextColor: colors.textPrimary,
               indicatorColor: colors.primary,
+              textDayFontFamily: typography.fontFamily.monoSemibold,
+              textMonthFontFamily: typography.fontFamily.display,
+              textDayHeaderFontFamily: typography.fontFamily.semibold,
               textDayFontWeight: '500',
               textMonthFontWeight: 'bold',
               textDayHeaderFontWeight: '500',
               textDayFontSize: 14,
-              textMonthFontSize: 16,
+              textMonthFontSize: 18,
               textDayHeaderFontSize: 12,
             }}
             markedDates={markedDates}
@@ -175,7 +252,7 @@ export default function HistoryScreen() {
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           <View style={styles.list}>
-            {filteredHistory.map(renderWorkoutCard)}
+            {filteredHistory.map(renderHistoryItem)}
           </View>
         </ScrollView>
       )}

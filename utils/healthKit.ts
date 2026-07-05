@@ -1,6 +1,6 @@
 import HealthKit from 'react-native-health';
 import { Platform } from 'react-native';
-import { Workout, HeartRateReading } from '@/types';
+import { Workout, HeartRateReading, HikeData } from '@/types';
 import { HealthActivity, HealthPermission } from 'react-native-health';
 
 /**
@@ -114,6 +114,56 @@ export const saveWorkoutToHealthKit = async (
     return false;
   }
 };
+
+/**
+ * Save a hike to HealthKit
+ * @param hike The hike object to save
+ */
+export const saveHikeToHealthKit = async (
+  hike: HikeData
+): Promise<boolean> => {
+  if (Platform.OS !== 'ios') return false;
+
+  try {
+    const hasPermissions = await requestHealthKitPermissions();
+    if (!hasPermissions) return false;
+
+    const startDate = new Date(hike.startedAt);
+    const endDate = hike.completedAt 
+      ? new Date(hike.completedAt) 
+      : new Date(Date.now());
+
+    const workoutType = HealthActivity.Hiking;
+
+    const workoutData = {
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      type: workoutType,
+      energyBurned: hike.calories || 0,
+      energyBurnedUnit: 'kilocalorie',
+      distance: hike.totalDistance || 0,
+      distanceUnit: 'meter',
+      metadata: {
+        source: 'FitnessTrackerApp',
+        notes: hike.notes || '',
+      },
+    };
+
+    // saveWorkout automatically handles energyBurned/distance and creates the workout entry
+    await callHealthKitMethod(HealthKit.saveWorkout, workoutData);
+
+    // Save individual heart rate samples collected during the hike
+    if (hike.heartRateReadings && hike.heartRateReadings.length > 0) {
+      await saveHeartRateSamplesInBatches(hike.heartRateReadings);
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error saving hike to HealthKit:', error);
+    return false;
+  }
+};
+
 
 /**
  * Save heart rate samples in batches efficiently using the dedicated method.

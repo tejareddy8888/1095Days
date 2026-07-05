@@ -1,4 +1,5 @@
 import { useWorkoutStore } from '../workoutStore';
+import { useBLEStore } from '../bleStore';
 import { useSettingsStore } from '../settingsStore';
 import { Template } from '../../types';
 import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
@@ -34,9 +35,11 @@ describe('WorkoutStore', () => {
     const template: Template = {
       id: 'tpl1',
       name: 'Push Day',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
       exercises: [
-        { exerciseId: 'ex1', defaultSets: 3, defaultReps: 10 },
-        { exerciseId: 'ex2', defaultSets: 2, defaultReps: 12 },
+        { exerciseId: 'ex1', defaultSets: 3, defaultReps: 10, order: 0 },
+        { exerciseId: 'ex2', defaultSets: 2, defaultReps: 12, order: 1 },
       ],
     };
 
@@ -111,7 +114,7 @@ describe('WorkoutStore', () => {
     expect(state.activeWorkout).toBeNull();
     expect(state.draftWorkouts).toHaveLength(1);
     expect(state.draftWorkouts[0].isDraft).toBe(true);
-    expect(startWorkoutForegroundService).toHaveBeenCalledWith('Empty Workout', undefined, true);
+    expect(startWorkoutForegroundService).toHaveBeenCalledWith('Empty Workout', undefined, true, undefined, expect.any(Number));
   });
 
   it('should resume a workout and update notification', () => {
@@ -127,7 +130,7 @@ describe('WorkoutStore', () => {
     expect(state.activeWorkout?.isDraft).toBe(false);
     expect(state.draftWorkouts).toHaveLength(0);
     expect(state.activeWorkout?.totalPausedDuration).toBeGreaterThanOrEqual(0);
-    expect(startWorkoutForegroundService).toHaveBeenLastCalledWith('Empty Workout', undefined);
+    expect(startWorkoutForegroundService).toHaveBeenLastCalledWith('Empty Workout', undefined, false, undefined, expect.any(Number));
   });
 
   it('should calculate duration correctly with pauses', async () => {
@@ -159,5 +162,45 @@ describe('WorkoutStore', () => {
     const state = useWorkoutStore.getState();
     expect(state.history[0].duration).toBe(20); // 10s + 10s
     jest.useRealTimers();
+  });
+
+  describe('background-safe HR recording (BLE subscription)', () => {
+    it('records a Polar HR notification into the active workout', () => {
+      useBLEStore.setState({ heartRate: 0, rrIntervals: [800, 810] });
+      useWorkoutStore.getState().startEmptyWorkout();
+
+      // A new HR value from the Polar H10 should be recorded.
+      useBLEStore.setState({ heartRate: 118 });
+
+      const wk = useWorkoutStore.getState().activeWorkout!;
+      expect(wk.heartRateReadings).toHaveLength(1);
+      expect(wk.heartRateReadings![0].hr).toBe(118);
+      expect(wk.heartRateReadings![0].rrIntervals).toEqual([800, 810]);
+      // RR intervals are consumed once recorded.
+      expect(useBLEStore.getState().rrIntervals).toEqual([]);
+    });
+
+    it('does not record when no workout is active', () => {
+      useWorkoutStore.setState({ activeWorkout: null });
+      useBLEStore.setState({ heartRate: 0 });
+      useBLEStore.setState({ heartRate: 140 });
+
+      expect(useWorkoutStore.getState().activeWorkout).toBeNull();
+    });
+
+    it('throttles recording to ~5s between readings', () => {
+      jest.useFakeTimers();
+      useBLEStore.setState({ heartRate: 0, rrIntervals: [] });
+      useWorkoutStore.getState().startEmptyWorkout();
+
+      useBLEStore.setState({ heartRate: 100 }); // records
+      useBLEStore.setState({ heartRate: 101 }); // within 5s -> skipped
+      jest.advanceTimersByTime(6000);
+      useBLEStore.setState({ heartRate: 102 }); // >5s -> records
+
+      const wk = useWorkoutStore.getState().activeWorkout!;
+      expect(wk.heartRateReadings).toHaveLength(2);
+      jest.useRealTimers();
+    });
   });
 });

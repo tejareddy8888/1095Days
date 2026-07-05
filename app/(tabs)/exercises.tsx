@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
+import { colors, spacing, textStyles, borderRadius, typography } from '@/constants/theme';
 import { useExerciseStore, ExerciseFilters } from '@/stores/exerciseStore';
 import { allCategories, allMuscleGroups, allEquipment } from '@/data/exercises';
 import { Badge } from '@/components/ui';
@@ -381,6 +381,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   filterTextActive: {
+    fontFamily: typography.fontFamily.semibold,
     color: colors.textInverse,
     fontWeight: '600',
   },

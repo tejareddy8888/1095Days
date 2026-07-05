@@ -6,12 +6,12 @@ This document provides a high-level overview of the codebase, its architecture, 
 A specialized fitness tracking application built with **React Native (Expo)**, optimized for use with the **Polar H10** heart rate monitor. It features real-time heart rate tracking, TRIMP/calorie calculations, workout logging, and Apple Health integration.
 
 ## Technical Stack
-- **Framework**: React Native (Expo SDK 51+)
+- **Framework**: React Native 0.81.5 (Expo SDK 54)
 - **Navigation**: `expo-router` (File-based routing)
 - **State Management**: `zustand` with `persist` middleware using **AsyncStorage**.
 - **BLE**: `@sfourdrinier/react-native-ble-plx`
 - **Animations**: `react-native-reanimated`
-- **Styling**: Vanilla `StyleSheet` with a centralized `constants/theme.ts`
+- **Styling**: Vanilla `StyleSheet` with a centralized `constants/theme.ts` — the "Heart-Rate Instrument" design system (deep charcoal surfaces, coral `live` anchor, HR-zone spectrum as the functional color language). Type roles: Space Grotesk (display), JetBrains Mono (numeric readouts), Inter (body), loaded via `@expo-google-fonts` in `app/_layout.tsx`. Signature components: `BpmHero`, `ZoneSpectrumBar`, `StatTile`, `DayCounter`; zone logic in `utils/hrZones.ts`.
 - **Notifications/Foreground Service**: `@notifee/react-native` (via custom Expo plugin).
 
 ## Architecture & Data Flow

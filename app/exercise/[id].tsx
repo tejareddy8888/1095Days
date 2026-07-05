@@ -325,7 +325,7 @@ export default function ExerciseDetailScreen() {
                     chartConfig={{
                       backgroundGradientFrom: colors.backgroundSecondary,
                       backgroundGradientTo: colors.backgroundSecondary,
-                      color: (opacity = 1) => `rgba(34, 139, 230, ${opacity})`,
+                      color: (opacity = 1) => `rgba(79, 141, 247, ${opacity})`, // zone1 blue
                       labelColor: (opacity = 1) => colors.textTertiary,
                       decimalPlaces: 0,
                       propsForDots: { r: "4", strokeWidth: "2", stroke: colors.primary }
@@ -344,7 +344,7 @@ export default function ExerciseDetailScreen() {
                     chartConfig={{
                       backgroundGradientFrom: colors.backgroundSecondary,
                       backgroundGradientTo: colors.backgroundSecondary,
-                      color: (opacity = 1) => `rgba(130, 201, 30, ${opacity})`,
+                      color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // coral / live
                       labelColor: (opacity = 1) => colors.textTertiary,
                       decimalPlaces: 1,
                     }}
@@ -362,7 +362,7 @@ export default function ExerciseDetailScreen() {
                     chartConfig={{
                       backgroundGradientFrom: colors.backgroundSecondary,
                       backgroundGradientTo: colors.backgroundSecondary,
-                      color: (opacity = 1) => `rgba(250, 82, 82, ${opacity})`,
+                      color: (opacity = 1) => `rgba(232, 169, 59, ${opacity})`, // amber
                       labelColor: (opacity = 1) => colors.textTertiary,
                       decimalPlaces: 1,
                     }}
@@ -515,8 +515,8 @@ const styles = StyleSheet.create({
     minWidth: 80,
   },
   activeTab: {
-    backgroundColor: colors.background,
-    ...colors.shadows?.sm,
+    backgroundColor: colors.backgroundTertiary,
+    ...shadows.sm,
   },
   tabText: {
     ...textStyles.bodySmall,

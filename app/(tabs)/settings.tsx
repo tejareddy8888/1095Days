@@ -50,7 +50,9 @@ export default function SettingsScreen() {
     batteryLevel, 
     disconnect, 
     forgetDevice, 
-    autoConnect 
+    autoConnect,
+    isDemoMode,
+    setDemoMode
   } = useBLEStore();
   const { history } = useWorkoutStore();
   const { weightHistory } = useWeightStore();
@@ -102,7 +104,7 @@ export default function SettingsScreen() {
           { text: 'Cancel', style: 'cancel' },
           { 
             text: 'Save', 
-            onPress: (val) => {
+            onPress: (val?: string) => {
               const num = parseInt(val || '0');
               if (num > 0) updateProfile({ restTimerDefault: num });
             }
@@ -128,7 +130,7 @@ export default function SettingsScreen() {
         `Enter your weight in ${userProfile.weightUnit}`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Save', onPress: (val) => {
+          { text: 'Save', onPress: (val?: string) => {
             const num = parseFloat(val || '0');
             if (num > 0) updateProfile({ weight: num });
           }},
@@ -153,7 +155,7 @@ export default function SettingsScreen() {
         'Enter your age',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Save', onPress: (val) => {
+          { text: 'Save', onPress: (val?: string) => {
             const num = parseInt(val || '0');
             if (num > 0) updateProfile({ age: num });
           }},
@@ -178,7 +180,7 @@ export default function SettingsScreen() {
         'Enter your resting heart rate (BPM)',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Save', onPress: (val) => {
+          { text: 'Save', onPress: (val?: string) => {
             const num = parseInt(val || '0');
             if (num > 0) updateProfile({ restingHeartRate: num });
           }},
@@ -203,7 +205,7 @@ export default function SettingsScreen() {
         'Enter your max heart rate (leave empty for 220-age)',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Save', onPress: (val) => {
+          { text: 'Save', onPress: (val?: string) => {
             const num = parseInt(val || '0');
             if (num > 0) updateProfile({ maxHeartRate: num });
             else updateProfile({ maxHeartRate: undefined });
@@ -309,7 +311,7 @@ export default function SettingsScreen() {
           { text: 'Cancel', style: 'cancel' },
           { 
             text: 'Save', 
-            onPress: (val) => {
+            onPress: (val?: string) => {
               if (val && /^([01]\d|2[0-3]):([0-5]\d)$/.test(val)) {
                 updateProfile({ weightReminderTime: val });
                 if (userProfile.weightReminderEnabled) {
@@ -423,7 +425,7 @@ export default function SettingsScreen() {
               if (Platform.OS === 'ios') {
                 Alert.prompt('Bar Weight', 'Enter default bar weight', [
                   { text: 'Cancel', style: 'cancel' },
-                  { text: 'Save', onPress: (v) => updateProfile({ barWeight: parseFloat(v || '0') }) }
+                  { text: 'Save', onPress: (v?: string) => updateProfile({ barWeight: parseFloat(v || '0') }) }
                 ], 'plain-text', userProfile.barWeight.toString());
               } else {
                 const v = prompt('Bar Weight', userProfile.barWeight.toString());
@@ -440,8 +442,15 @@ export default function SettingsScreen() {
             icon="bluetooth-outline" 
             label="Connect Polar H10" 
             value={connectedDevice ? 'Connected' : (lastConnectedDeviceId ? 'Remembered' : 'Disconnected')} 
-            color={connectedDevice ? colors.primary : (lastConnectedDeviceId ? colors.secondary : colors.textTertiary)}
+            color={connectedDevice ? colors.primary : (lastConnectedDeviceId ? colors.info : colors.textTertiary)}
             onPress={handleBlePress}
+          />
+          <SettingsRow 
+            icon="flask-outline" 
+            label="Simulate Polar H10" 
+            value={isDemoMode ? 'On' : 'Off'} 
+            color={isDemoMode ? colors.primary : colors.textTertiary}
+            onPress={() => setDemoMode(!isDemoMode)}
           />
         </View>
 

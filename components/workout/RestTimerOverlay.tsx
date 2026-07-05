@@ -41,7 +41,10 @@ export default function RestTimerOverlay() {
               body: "Time for your next set.",
               sound: true,
             },
-            trigger: { seconds: secondsRemaining },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+              seconds: secondsRemaining,
+            },
           });
           notificationIdRef.current = id;
         } catch (error) {

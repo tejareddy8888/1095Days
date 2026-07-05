@@ -59,6 +59,7 @@ function EditableExerciseRow({
             keyboardType="number-pad"
             value={templateExercise.defaultSets.toString()}
             onChangeText={(val) => onUpdate({ defaultSets: parseInt(val) || 1 })}
+            testID={`exercise-sets-input-${templateExercise.exerciseId}`}
           />
         </View>
 
@@ -72,6 +73,7 @@ function EditableExerciseRow({
               onChangeText={(val) => onUpdate({ defaultDuration: parseInt(val) || undefined })}
               placeholder="-"
               placeholderTextColor={colors.textTertiary}
+              testID={`exercise-mins-input-${templateExercise.exerciseId}`}
             />
           </View>
         ) : (
@@ -84,6 +86,7 @@ function EditableExerciseRow({
               onChangeText={(val) => onUpdate({ defaultReps: parseInt(val) || undefined })}
               placeholder="-"
               placeholderTextColor={colors.textTertiary}
+              testID={`exercise-reps-input-${templateExercise.exerciseId}`}
             />
           </View>
         )}
@@ -226,6 +229,7 @@ export default function TemplateBuilderScreen() {
                 value={name}
                 onChangeText={setName}
                 autoFocus={isNew}
+                testID="template-name-input"
               />
             </View>
 
@@ -402,6 +406,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   configInput: {
+    ...textStyles.body,
     backgroundColor: colors.background,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
@@ -410,7 +415,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     paddingHorizontal: spacing.md,
     textAlign: 'center',
-    ...textStyles.body,
   },
   addExerciseButton: {
     marginTop: spacing.xs,
@@ -427,7 +431,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: colors.errorMuted,
     borderRadius: borderRadius.lg,
   },
   deleteText: {

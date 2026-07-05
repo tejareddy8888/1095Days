@@ -1,11 +1,14 @@
-const { withAndroidManifest } = require('expo/config-plugins');
+const { withAndroidManifest, withInfoPlist } = require('expo/config-plugins');
 
 /**
- * Expo config plugin to add android:foregroundServiceType="health" to Notifee's service.
- * Required for Android 14+ when using foreground services.
+ * Expo config plugin to:
+ * 1. Add android:foregroundServiceType="health|location" to Notifee's service.
+ * 2. Filter iOS UIBackgroundModes to only keep 'bluetooth-central' and 'location',
+ *    removing unused modes (like 'processing' and 'fetch') that cause App Store validation errors.
  */
 function withNotifeeForegroundService(config) {
-  return withAndroidManifest(config, (config) => {
+  // 1. Android Manifest updates
+  config = withAndroidManifest(config, (config) => {
     const mainApplication = config.modResults.manifest.application[0];
     if (!mainApplication.service) {
       mainApplication.service = [];
@@ -18,15 +21,12 @@ function withNotifeeForegroundService(config) {
     const notifeeService = services.find(s => s.$['android:name'] === SERVICE_NAME);
     
     if (notifeeService) {
-      notifeeService.$['android:foregroundServiceType'] = 'health';
+      notifeeService.$['android:foregroundServiceType'] = 'health|location';
     } else {
-      // If service is not found (sometimes it's merged later), we might need to add it explicitly
-      // but usually prebuild merging handles it if the library is installed.
-      // However, we can add it to ensure it's there with the correct type.
       mainApplication.service.push({
         $: {
           'android:name': SERVICE_NAME,
-          'android:foregroundServiceType': 'health',
+          'android:foregroundServiceType': 'health|location',
           'android:exported': 'false',
         }
       });
@@ -34,6 +34,18 @@ function withNotifeeForegroundService(config) {
     
     return config;
   });
+
+  // 2. iOS Info.plist updates (Filter out unused background modes)
+  config = withInfoPlist(config, (config) => {
+    if (config.modResults.UIBackgroundModes) {
+      config.modResults.UIBackgroundModes = config.modResults.UIBackgroundModes.filter(
+        (mode) => mode === 'bluetooth-central' || mode === 'location'
+      );
+    }
+    return config;
+  });
+
+  return config;
 }
 
 module.exports = withNotifeeForegroundService;

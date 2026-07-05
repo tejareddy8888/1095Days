@@ -28,12 +28,12 @@ export default function RecoveryCorrelationChart({ history }: RecoveryCorrelatio
       datasets: [
         {
           data: dataPoints.map(wk => wk.hrvRMSSD || 0),
-          color: (opacity = 1) => `rgba(34, 139, 230, ${opacity})`, // HRV - Blue
+          color: (opacity = 1) => `rgba(79, 141, 247, ${opacity})`, // HRV - zone1 blue
           strokeWidth: 2,
         },
         {
           data: dataPoints.map(wk => (wk.trimp || 0) / 2), // Normalized TRIMP for scale
-          color: (opacity = 1) => `rgba(250, 82, 82, ${opacity})`, // TRIMP - Red
+          color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // TRIMP - coral
           strokeWidth: 2,
         }
       ],

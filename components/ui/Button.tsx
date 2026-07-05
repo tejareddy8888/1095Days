@@ -8,7 +8,7 @@ import {
   TextStyle,
   PressableProps,
 } from 'react-native';
-import { colors, spacing, borderRadius, textStyles, animation } from '@/constants/theme';
+import { colors, spacing, borderRadius, textStyles, typography } from '@/constants/theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -99,6 +99,8 @@ const styles = StyleSheet.create({
     minHeight: 44, // iOS touch target
   },
   text: {
+    fontFamily: typography.fontFamily.semibold,
     fontWeight: '600',
+    letterSpacing: 0.2,
   },
 });
