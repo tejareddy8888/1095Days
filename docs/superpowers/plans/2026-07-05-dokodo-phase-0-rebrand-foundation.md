@@ -35,7 +35,7 @@
 - Consumes: nothing.
 - Produces: app identity consumed by Task 3's `prebuild` (bundle id lands in regenerated `ios/`) and Task 5's device build. No code symbols.
 
-- [ ] **Step 1: Rewrite `app.json` identity + permission strings**
+- [x] **Step 1: Rewrite `app.json` identity + permission strings**
 
 Apply exactly these changes (leave every key not listed untouched, including `plugins` order, `splash`, `icon` — icon redesign is deferred, existing `icon-v2.png` stays):
 
@@ -78,18 +78,18 @@ Apply exactly these changes (leave every key not listed untouched, including `pl
 }
 ```
 
-- [ ] **Step 2: Validate the config parses**
+- [x] **Step 2: Validate the config parses**
 
 Run: `npx expo config --type public | head -20`
 Expected: prints resolved config with `"name": "Dokodo"`, `"slug": "dokodo"` — no schema errors.
 
-- [ ] **Step 3: Update `package.json`**
+- [x] **Step 3: Update `package.json`**
 
 Line 2: `"name": "1095Days"` → `"name": "dokodo"`.
 Line 3: `"version": "1.2.2"` → `"version": "1.0.0"`.
 Line 13: `"clean:ios": "rm -rf ios && rm -rf ~/Library/Developer/Xcode/DerivedData/1095Days-*"` → `"clean:ios": "rm -rf ios && rm -rf ~/Library/Developer/Xcode/DerivedData/Dokodo-*"`.
 
-- [ ] **Step 4: Update user-facing brand string in onboarding**
+- [x] **Step 4: Update user-facing brand string in onboarding**
 
 `app/onboarding.tsx:50`:
 
@@ -103,11 +103,11 @@ Line 13: `"clean:ios": "rm -rf ios && rm -rf ~/Library/Developer/Xcode/DerivedDa
 Then sweep for stragglers: `grep -rn "1095 Days\|Days 1095" app components utils stores constants --include="*.ts*"`
 Expected: only `constants/theme.ts:1` (header comment — Task 2 rewrites it). Fix any other hit the same way.
 
-- [ ] **Step 5: Update project docs' title lines**
+- [x] **Step 5: Update project docs' title lines**
 
 In `CLAUDE.md`, change the `## Project` opening sentence to name **Dokodo** (keep the rest of the sentence: offline-first tracker → becoming the Dokodo personal OS, spec-linked). Make the same edit in `GEMINI.md` (the two files must stay in sync per CLAUDE.md's own rule).
 
-- [ ] **Step 6: Verify and commit**
+- [x] **Step 6: Verify and commit**
 
 Run: `npm run lint && npm test`
 Expected: both green (no TS/test surface touched).
@@ -129,7 +129,7 @@ git commit -m "feat(rebrand): rename app to Dokodo — new bundle id, slug, sche
 - Consumes: nothing.
 - Produces: `colors.primary === '#D93A2B'` (+ `colors.vermillion` alias), `colors.live === '#FF4D5E'` (unchanged), `kanji` export `{ wordmark: '独行道', capture: '捕', way: '道', execute: '戦', reflect: '心', done: '完' }`, `borderRadius.card === 18`. Task 4's placeholder screens import `kanji` and `borderRadius.card`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `constants/__tests__/theme.test.ts`:
 
@@ -162,12 +162,12 @@ describe('Dokodo theme tokens', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npx jest constants/__tests__/theme.test.ts`
 Expected: FAIL — `colors.primary` is `'#FF4D5E'`, `kanji` has no export member.
 
-- [ ] **Step 3: Edit `constants/theme.ts`**
+- [x] **Step 3: Edit `constants/theme.ts`**
 
 3a. Replace the file-header comment (lines 1–4):
 
@@ -216,12 +216,12 @@ export const kanji = {
 
 Do NOT touch: `live`/`liveMuted`, `hrZone1..5`, `hrZoneSpectrum`, `setTypeColors`, `shadows.glow` (stays keyed to `colors.live`), `tabBar` (its `activeColor: colors.primary` picks up vermillion automatically).
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npx jest constants/__tests__/theme.test.ts`
 Expected: PASS (4 tests).
 
-- [ ] **Step 5: Full verification and commit**
+- [x] **Step 5: Full verification and commit**
 
 Run: `npm run lint && npm test`
 Expected: green — existing suites don't assert on `colors.primary`. If one does, update the assertion to `'#D93A2B'` (identity change is intended).
@@ -281,7 +281,7 @@ git commit -m "feat(deps): add @shopify/react-native-skia for sumi-e visuals"
 - Consumes: `kanji`, `borderRadius.card`, `colors`, `spacing`, `textStyles` from Task 2.
 - Produces: routes `/(tabs)` (Today), `/(tabs)/plan`, `/(tabs)/goals`, `/(tabs)/reflect`, `/(tabs)/body`, `/(tabs)/body/history`, `/(tabs)/body/exercises`, `/(tabs)/body/workout`, `/(tabs)/settings`; component `PlaceholderScreen({ kanjiGlyph, title, subtitle })`. Later phases replace the placeholders in place.
 
-- [ ] **Step 1: Create the shared placeholder component**
+- [x] **Step 1: Create the shared placeholder component**
 
 `components/ui/PlaceholderScreen.tsx`:
 
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
 });
 ```
 
-- [ ] **Step 2: Move the fitness screens into the nested `body/` group**
+- [x] **Step 2: Move the fitness screens into the nested `body/` group**
 
 ```bash
 mkdir -p "app/(tabs)/body"
@@ -360,13 +360,13 @@ export default function BodyLayout() {
 }
 ```
 
-- [ ] **Step 3: Fix the three stale route references**
+- [x] **Step 3: Fix the three stale route references**
 
 `app/(tabs)/body/index.tsx` line ~216: `router.push('/workout')` → `router.push('/body/workout')`.
 `app/(tabs)/body/index.tsx` line ~230: `router.push('/workout')` → `router.push('/body/workout')`.
 `app/active-hike.tsx:58`: `router.replace('/(tabs)/workout')` → `router.replace('/(tabs)/body/workout')`.
 
-- [ ] **Step 4: Give the Body dashboard links to its former sibling tabs**
+- [x] **Step 4: Give the Body dashboard links to its former sibling tabs**
 
 In `app/(tabs)/body/index.tsx`, directly after the hiking quick-action `</Pressable>` (closes around line 249), insert:
 
@@ -404,7 +404,7 @@ Add to the file's `StyleSheet.create` block:
 
 If `borderRadius` or `textStyles` are missing from the file's existing `@/constants/theme` import, extend that import — do not add a second import line.
 
-- [ ] **Step 5: Create the three placeholder tabs and the Today stub**
+- [x] **Step 5: Create the three placeholder tabs and the Today stub**
 
 `app/(tabs)/plan.tsx`:
 
@@ -474,7 +474,7 @@ export default function TodayScreen() {
 }
 ```
 
-- [ ] **Step 6: Rewrite the tab layout for six tabs**
+- [x] **Step 6: Rewrite the tab layout for six tabs**
 
 Replace `app/(tabs)/_layout.tsx` entirely:
 
@@ -569,12 +569,12 @@ const styles = StyleSheet.create({
 
 (The coral center "+" workout button is gone on purpose — workout start lives inside Body; a global quick-add pill returns in Phase 4 with capture.)
 
-- [ ] **Step 7: Sweep for other references to the moved tab routes**
+- [x] **Step 7: Sweep for other references to the moved tab routes**
 
 Run: `grep -rn "'/history'\|'/exercises'\|'(tabs)/history'\|'(tabs)/exercises'" app components --include="*.tsx"`
 Expected: no hits (pre-move audit found none). Fix any hit by prefixing `/body`.
 
-- [ ] **Step 8: Verify and commit**
+- [x] **Step 8: Verify and commit**
 
 Run: `npm run lint && npm test`
 Expected: green.
