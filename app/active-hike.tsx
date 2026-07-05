@@ -55,7 +55,7 @@ export default function ActiveHike() {
   // Redirect if no active hike
   useEffect(() => {
     if (!activeHike) {
-      router.replace('/(tabs)/workout');
+      router.replace('/(tabs)/body/workout');
     }
   }, [activeHike]);
 
