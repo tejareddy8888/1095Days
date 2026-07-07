@@ -105,4 +105,37 @@ describe('sync', () => {
     await expect(useSyncStore.getState().sync()).resolves.toBeUndefined();
     expect(useSyncStore.getState().authState).toBe('unknown');
   });
+
+  it('ignores overlapping sync calls (in-flight guard)', async () => {
+    let release!: (v: unknown) => void;
+    const gate = new Promise((r) => {
+      release = r;
+    });
+    const db = {
+      auth: { getSession: jest.fn().mockReturnValue(gate), signInAnonymously: jest.fn() },
+    } as never;
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(db);
+    jest.spyOn(sync, 'drainOutbox').mockResolvedValue({ drained: [] });
+    jest.spyOn(sync, 'pullProfile').mockResolvedValue(null);
+
+    const first = useSyncStore.getState().sync();
+    const second = useSyncStore.getState().sync(); // should no-op immediately
+    release({ data: { session: { user: { id: 'u1' } } } });
+    await Promise.all([first, second]);
+
+    expect((db as any).auth.getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps signedIn when a post-auth step fails (signedOut only means sign-in failed)', async () => {
+    useSyncStore.getState().enqueue('tasks', 'upsert', 't1', { id: 't1' }); // make drain non-trivial
+    const db = fakeAuthDb({ session: true });
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(db);
+    jest.spyOn(sync, 'drainOutbox').mockRejectedValue(new Error('network blip'));
+
+    await expect(useSyncStore.getState().sync()).resolves.toBeUndefined();
+
+    expect(useSyncStore.getState().authState).toBe('signedIn');
+    expect(useSyncStore.getState().lastSyncAt).toBeNull();
+    expect(useSyncStore.getState().outbox).toHaveLength(1); // entry retained for retry
+  });
 });

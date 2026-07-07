@@ -18,6 +18,10 @@ export function getPullHandler(table: string): PullHandler | undefined {
   return pullHandlers[table];
 }
 
+// One sync at a time — NetInfo fires an immediate callback on subscribe,
+// which would otherwise race the explicit initialize() sync.
+let syncing = false;
+
 interface SyncStore {
   outbox: OutboxEntry[];
   nextSeq: number;
@@ -72,23 +76,34 @@ export const useSyncStore = create<SyncStore>()(
 
       sync: async () => {
         const db = sync.getSupabase();
-        if (!db) return; // local-only mode — no keys configured
+        if (!db || syncing) return; // local-only mode, or a sync is already in flight
+        syncing = true;
         try {
-          const { data } = await db.auth.getSession();
-          if (!data.session) {
-            const { error } = await db.auth.signInAnonymously();
-            if (error) {
-              set({ authState: 'signedOut' }); // offline or cloud down — retry on reconnect
-              return;
+          try {
+            const { data } = await db.auth.getSession();
+            if (!data.session) {
+              const { error } = await db.auth.signInAnonymously();
+              if (error) {
+                set({ authState: 'signedOut' }); // offline or cloud down — retry on reconnect
+                return;
+              }
             }
+          } catch {
+            set({ authState: 'signedOut' }); // auth unreachable — never throw into callers
+            return;
           }
           set({ authState: 'signedIn' });
-          await get().drain();
-          const row = await sync.pullProfile(db);
-          if (row) getPullHandler('profiles')?.(row);
-          set({ lastSyncAt: Date.now() });
-        } catch {
-          set({ authState: 'signedOut' }); // never throw into callers — cloud is optional
+          try {
+            await get().drain();
+            const row = await sync.pullProfile(db);
+            if (row) getPullHandler('profiles')?.(row);
+            set({ lastSyncAt: Date.now() });
+          } catch {
+            // Post-auth step failed (drain/pull/handler): session is still valid,
+            // so stay signedIn; lastSyncAt is not stamped. Retry on next trigger.
+          }
+        } finally {
+          syncing = false;
         }
       },
 
