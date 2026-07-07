@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useTaskStore } from '@/stores/taskStore';
 import { useCaptureStore } from '@/stores/captureStore';
@@ -26,21 +26,32 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const [estimateMin, setEstimateMin] = useState('');
   const [reminderAt, setReminderAt] = useState('');
 
+  const prevVisible = useRef(false);
+
   useEffect(() => {
-    if (task) {
-      setTitle(task.title);
-      setNotes(task.notes || '');
-      setScheduledDate(task.scheduledDate || '');
-      setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
-      setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
-    } else if (capture) {
-      setTitle(capture.text);
-      setNotes('');
-      setScheduledDate('');
-      setEstimateMin('');
-      setReminderAt('');
+    if (visible && !prevVisible.current) {
+      if (task) {
+        setTitle(task.title);
+        setNotes(task.notes || '');
+        setScheduledDate(task.scheduledDate || '');
+        setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
+        setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
+      } else if (capture) {
+        setTitle(capture.text);
+        setNotes('');
+        setScheduledDate('');
+        setEstimateMin('');
+        setReminderAt('');
+      } else {
+        setTitle('');
+        setNotes('');
+        setScheduledDate('');
+        setEstimateMin('');
+        setReminderAt('');
+      }
     }
-  }, [task, capture]);
+    prevVisible.current = !!visible;
+  }, [visible, task, capture]);
 
   const handleSave = () => {
     if (!title.trim()) return;

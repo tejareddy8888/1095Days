@@ -11,7 +11,7 @@ const InboxListInner = () => {
   const captures = allCaptures.filter((c) => !c.processed);
   const [selectedCapture, setSelectedCapture] = useState<CaptureItem | null>(null);
 
-  if (captures.length === 0) return null;
+  if (captures.length === 0 && !selectedCapture) return null;
 
   return (
     <View style={styles.container}>
