@@ -74,6 +74,7 @@ export interface Exercise {
   isCustom: boolean;
   /** Determines the logging UI: reps/weight vs duration/distance */
   exerciseType: ExerciseType;
+  updatedAt: number;
 }
 
 // ─── Unit Types ────────────────────────────────────────────────────
@@ -107,6 +108,7 @@ export interface WeightLog {
   weight: number;
   unit: WeightUnit;
   date: number;
+  updatedAt: number;
 }
 
 // ─── Workout Types (placeholders for Phase 3) ──────────────────────
@@ -158,6 +160,7 @@ export interface Workout {
   isDraft?: boolean;
   pausedAt?: number;
   totalPausedDuration?: number; // total milliseconds paused
+  updatedAt: number;
 }
 
 // ─── Template Types (placeholders for Phase 2) ─────────────────────
@@ -202,6 +205,7 @@ export interface PersonalRecord {
   value: number;
   date: number;
   workoutId: string;
+  updatedAt: number;
 }
 
 // ─── Hiking / GPS Types ────────────────────────────────────────────
@@ -247,6 +251,7 @@ export interface HikeData {
   pausedAt?: number;
   totalPausedDuration: number;   // ms
   notes?: string;
+  updatedAt: number;
 }
 
 // ── Dokodo Personal OS (spec §5) ──────────────────────────────────────────
