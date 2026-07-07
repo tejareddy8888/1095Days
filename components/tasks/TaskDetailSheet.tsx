@@ -31,8 +31,8 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       setTitle(task.title);
       setNotes(task.notes || '');
       setScheduledDate(task.scheduledDate || '');
-      setEstimateMin(task.estimateMin ? task.estimateMin.toString() : '');
-      setReminderAt(task.reminderAt ? task.reminderAt.toString() : '');
+      setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
+      setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
     } else if (capture) {
       setTitle(capture.text);
     }
@@ -46,17 +46,22 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
     if (capture && !taskId) {
       finalTaskId = createTask(title.trim(), notes.trim() || undefined);
       markProcessed(capture.id, finalTaskId);
-    } 
+    } else if (!taskId) {
+      finalTaskId = createTask(title.trim(), notes.trim() || undefined);
+    }
     
     if (finalTaskId) {
-      const parsedEstimate = parseInt(estimateMin.trim(), 10);
-      const parsedReminder = parseInt(reminderAt.trim(), 10);
+      const isEstValid = /^\d+$/.test(estimateMin.trim());
+      const isRemValid = /^\d+$/.test(reminderAt.trim());
+      const parsedEstimate = isEstValid ? parseInt(estimateMin.trim(), 10) : undefined;
+      const parsedReminder = isRemValid ? parseInt(reminderAt.trim(), 10) : undefined;
+      
       updateTask(finalTaskId, {
         title: title.trim(),
         notes: notes.trim() || undefined,
         scheduledDate: scheduledDate.trim() || undefined,
-        estimateMin: isNaN(parsedEstimate) ? undefined : parsedEstimate,
-        reminderAt: isNaN(parsedReminder) ? undefined : parsedReminder,
+        estimateMin: parsedEstimate,
+        reminderAt: parsedReminder,
       });
     }
 

@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import React, { Suspense } from 'react';
 import {
   View,
   Text,
-  TextInput,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +20,9 @@ import {
 import { DayCounter } from '@/components/ui/DayCounter';
 import { StatTile } from '@/components/ui/StatTile';
 import { useSettingsStore } from '@/stores/settingsStore';
+
+const GlobalCaptureBar = React.lazy(() => import('@/components/tasks/GlobalCaptureBar').then(m => ({ default: m.GlobalCaptureBar })));
+const InboxList = React.lazy(() => import('@/components/tasks/InboxList').then(m => ({ default: m.InboxList })));
 
 // Musashi's Dokkōdō — seeded until identityStore (Phase 3) owns the editable set.
 // ponytail: static seed, rotate by day; swap for identityStore.codeOfConduct later.
@@ -42,19 +44,8 @@ const PRECEPTS = [
 export default function TodayScreen() {
   const hydrated = useSettingsStore((s) => s.hydrated);
 
-  // ponytail: session-local until captureStore (Phase 4) persists the inbox.
-  const [draft, setDraft] = useState('');
-  const [captured, setCaptured] = useState<string[]>([]);
-
   const dayIndex = 0; // TODO(phase 3): derive from identityStore.horizonStartDate
   const precept = PRECEPTS[dayIndex % PRECEPTS.length];
-
-  const submitCapture = () => {
-    const text = draft.trim();
-    if (!text) return;
-    setCaptured((prev) => [text, ...prev]);
-    setDraft('');
-  };
 
   if (!hydrated) {
     return <SafeAreaView style={styles.container} edges={['top']} />;
@@ -115,35 +106,13 @@ export default function TodayScreen() {
         </View>
 
         {/* ─── Capture ────────────────────────────────────────────── */}
-        <View style={styles.captureBar}>
-          <View style={styles.capturePlus}>
-            <Ionicons name="add" size={18} color={colors.textInverse} />
-          </View>
-          <TextInput
-            style={styles.captureInput}
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={submitCapture}
-            placeholder="Capture a task…"
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="done"
-            accessibilityLabel="Capture a task to your inbox"
-          />
-          <Text style={styles.captureKanji}>{kanji.capture}</Text>
-        </View>
+        <Suspense fallback={<View style={{ height: 44 }} />}>
+          <GlobalCaptureBar />
+        </Suspense>
 
-        {captured.length > 0 && (
-          <View style={styles.capturedList}>
-            {captured.map((item, i) => (
-              <View key={`${i}-${item}`} style={styles.capturedChip}>
-                <Text style={styles.capturedText} numberOfLines={1}>{item}</Text>
-              </View>
-            ))}
-            <Text style={styles.capturedNote}>
-              Held this session — persists once Capture (Phase 4) ships.
-            </Text>
-          </View>
-        )}
+        <Suspense fallback={<View style={{ height: 100 }} />}>
+          <InboxList />
+        </Suspense>
       </ScrollView>
     </SafeAreaView>
   );

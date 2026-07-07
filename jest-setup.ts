@@ -134,3 +134,16 @@ jest.mock('@react-native-community/netinfo', () => ({
 
 // Mock Reanimated
 (global as any).ReanimatedDataMock = { now: () => Date.now() };
+
+// Mock react-native-health
+jest.mock('react-native-health', () => ({
+  initHealthKit: jest.fn(),
+  getHeartRateSamples: jest.fn(),
+  getDailyStepCountSamples: jest.fn(),
+  Constants: {
+    Permissions: {
+      HeartRate: 'HeartRate',
+      Steps: 'Steps',
+    }
+  }
+}));
