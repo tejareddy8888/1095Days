@@ -27,36 +27,31 @@ const GoalEditorInner = ({ goalId, onClose, visible = true }: Props) => {
   const [pillarId, setPillarId] = useState<string | undefined>(undefined);
   
   const { bottom } = useSafeAreaInsets();
-  const prevVisible = useRef(false);
-
   useEffect(() => {
-    if (visible && !prevVisible.current) {
-      if (goal) {
-        setTitle(goal.title);
-        setScope(goal.scope);
-        setPeriodStart(goal.periodStart);
-        setPeriodEnd(goal.periodEnd);
-        setPillarId(goal.pillarId);
-      } else {
-        setTitle('');
-        setScope('monthly');
-        
-        // Simple default dates for now
-        const now = new Date();
-        const startStr = now.toISOString().split('T')[0];
-        
-        // Default end date +30 days for monthly
-        const end = new Date(now);
-        end.setDate(now.getDate() + 30);
-        const endStr = end.toISOString().split('T')[0];
-        
-        setPeriodStart(startStr);
-        setPeriodEnd(endStr);
-        setPillarId(undefined);
-      }
+    if (goal) {
+      setTitle(goal.title);
+      setScope(goal.scope);
+      setPeriodStart(goal.periodStart);
+      setPeriodEnd(goal.periodEnd);
+      setPillarId(goal.pillarId);
+    } else {
+      setTitle('');
+      setScope('monthly');
+      
+      // Simple default dates for now
+      const now = new Date();
+      const startStr = now.toISOString().split('T')[0];
+      
+      // Default end date +30 days for monthly
+      const end = new Date(now);
+      end.setDate(now.getDate() + 30);
+      const endStr = end.toISOString().split('T')[0];
+      
+      setPeriodStart(startStr);
+      setPeriodEnd(endStr);
+      setPillarId(undefined);
     }
-    prevVisible.current = !!visible;
-  }, [visible, goal]);
+  }, [goalId]);
 
   const handleSave = () => {
     if (!title.trim()) {
@@ -69,8 +64,13 @@ const GoalEditorInner = ({ goalId, onClose, visible = true }: Props) => {
     }
     
     // Basic date format validation
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(periodStart.trim()) || !/^\d{4}-\d{2}-\d{2}$/.test(periodEnd.trim())) {
-      Alert.alert('Invalid Format', 'Please use YYYY-MM-DD for dates.');
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(periodStart.trim()) || 
+      !/^\d{4}-\d{2}-\d{2}$/.test(periodEnd.trim()) ||
+      isNaN(Date.parse(periodStart.trim())) ||
+      isNaN(Date.parse(periodEnd.trim()))
+    ) {
+      Alert.alert('Invalid Format', 'Please use a valid YYYY-MM-DD date.');
       return;
     }
 

@@ -12,7 +12,7 @@ interface GoalItemProps {
   onPress: (id: string) => void;
 }
 
-const GoalItem = ({ goal, onPress }: GoalItemProps) => {
+const GoalItem = React.memo(({ goal, onPress }: GoalItemProps) => {
   const progress = useGoalProgress(goal.id);
   const pillars = useIdentityStore((state) => state.northStar?.pillars || []);
   const pillar = pillars.find((p) => p.id === goal.pillarId);
@@ -46,13 +46,13 @@ const GoalItem = ({ goal, onPress }: GoalItemProps) => {
       </Card>
     </TouchableOpacity>
   );
-};
+});
 
 interface GoalListProps {
   onEditGoal: (id: string) => void;
 }
 
-export const GoalList = ({ onEditGoal }: GoalListProps) => {
+export const GoalList = React.memo(({ onEditGoal }: GoalListProps) => {
   const goals = useGoalStore((state) => state.goals.filter(g => g.status === 'active'));
 
   const monthlyGoals = goals.filter((g) => g.scope === 'monthly');
@@ -85,12 +85,12 @@ export const GoalList = ({ onEditGoal }: GoalListProps) => {
       )}
     </ScrollView>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
     padding: theme.spacing.lg,
-    paddingBottom: theme.spacing.7xl,
+    paddingBottom: theme.spacing['7xl'],
   },
   section: {
     marginBottom: theme.spacing.xl,
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: theme.spacing.4xl,
+    paddingVertical: theme.spacing['4xl'],
   },
   emptyText: {
     ...theme.textStyles.body,

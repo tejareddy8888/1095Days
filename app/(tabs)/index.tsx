@@ -23,6 +23,9 @@ import { useSettingsStore } from '@/stores/settingsStore';
 
 const GlobalCaptureBar = React.lazy(() => import('@/components/tasks/GlobalCaptureBar').then(m => ({ default: m.GlobalCaptureBar })));
 const InboxList = React.lazy(() => import('@/components/tasks/InboxList').then(m => ({ default: m.InboxList })));
+const TimeBlockTimeline = React.lazy(() => import('@/components/timeline/TimeBlockTimeline').then(m => ({ default: m.TimeBlockTimeline })));
+const UnscheduledStrip = React.lazy(() => import('@/components/timeline/UnscheduledStrip').then(m => ({ default: m.UnscheduledStrip })));
+import { toLocalDateKey } from '@/utils/date';
 
 // Musashi's Dokkōdō — seeded until identityStore (Phase 3) owns the editable set.
 // ponytail: static seed, rotate by day; swap for identityStore.codeOfConduct later.
@@ -97,13 +100,12 @@ export default function TodayScreen() {
           <Text style={styles.sectionKanji}>{kanji.way}</Text>
           <Text style={styles.sectionLabel}>Today&rsquo;s blocks</Text>
         </View>
-        {/* TODO(phase 9): planStore.TimeBlock[] for today via toLocalDateKey */}
-        <View style={[styles.card, styles.emptyBlocks]}>
-          <Text style={styles.emptyTitle}>The day is unwritten.</Text>
-          <Text style={styles.emptyBody}>
-            Capture what&rsquo;s on your mind, then shape it into blocks on Plan.
-          </Text>
-        </View>
+        <Suspense fallback={<View style={{ height: 60 }} />}>
+          <UnscheduledStrip date={toLocalDateKey(new Date())} />
+        </Suspense>
+        <Suspense fallback={<View style={{ height: 350 }} />}>
+          <TimeBlockTimeline date={toLocalDateKey(new Date())} />
+        </Suspense>
 
         {/* ─── Capture ────────────────────────────────────────────── */}
         <Suspense fallback={<View style={{ height: 44 }} />}>

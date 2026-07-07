@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, kanji, spacing, textStyles, typography, borderRadius } from '@/constants/theme';
-import { GoalList } from '@/components/goals/GoalList';
-import { GoalEditor } from '@/components/goals/GoalEditor';
+const LazyGoalList = React.lazy(() => import('@/components/goals/GoalList').then(m => ({ default: m.GoalList })));
+const LazyGoalEditor = React.lazy(() => import('@/components/goals/GoalEditor').then(m => ({ default: m.GoalEditor })));
 import { useSettingsStore } from '@/stores/settingsStore';
 
 export default function GoalsScreen() {
@@ -42,13 +42,19 @@ export default function GoalsScreen() {
         </TouchableOpacity>
       </View>
 
-      <GoalList onEditGoal={handleOpenEditor} />
+      <React.Suspense fallback={<View style={{ flex: 1 }} />}>
+        <LazyGoalList onEditGoal={handleOpenEditor} />
+      </React.Suspense>
 
-      <GoalEditor 
-        visible={editorVisible} 
-        goalId={editingGoalId} 
-        onClose={handleCloseEditor} 
-      />
+      {editorVisible && (
+        <React.Suspense fallback={null}>
+          <LazyGoalEditor 
+            visible={editorVisible} 
+            goalId={editingGoalId} 
+            onClose={handleCloseEditor} 
+          />
+        </React.Suspense>
+      )}
     </SafeAreaView>
   );
 }
