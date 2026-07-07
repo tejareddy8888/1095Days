@@ -2,17 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncStore } from '../stores/syncStore';
 import { generateId } from './ids';
 import { getSupabase } from './sync';
+import { HeartRateReading, GpsCoordinate } from '../types';
 
 export const getCacheKey = (parentId: string, kind: 'hr' | 'gps') => `@dokodo:samples:${kind}:${parentId}`;
 
-export async function saveTimeSeriesChunks(parentId: string, parentKind: 'workout' | 'hike', kind: 'hr' | 'gps', data: any[]) {
+export type TimeSeriesData = HeartRateReading | GpsCoordinate;
+
+export async function saveTimeSeriesChunks<T extends TimeSeriesData>(parentId: string, parentKind: 'workout' | 'hike', kind: 'hr' | 'gps', data: T[]) {
   if (!data || data.length === 0) return;
   
-  // 1. Save locally to AsyncStorage immediately
-  const cacheKey = getCacheKey(parentId, kind);
-  await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
-  
-  // 2. Chunk and enqueue to outbox
+  // 1. Chunk and enqueue to outbox synchronously
   const chunkSize = 500;
   for (let i = 0; i < data.length; i += chunkSize) {
     const chunk = data.slice(i, i + chunkSize);
@@ -27,9 +26,13 @@ export async function saveTimeSeriesChunks(parentId: string, parentKind: 'workou
       updated_at: Date.now()
     });
   }
+
+  // 2. Save locally to AsyncStorage
+  const cacheKey = getCacheKey(parentId, kind);
+  await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
 }
 
-export async function loadTimeSeriesCache(parentId: string, kind: 'hr' | 'gps'): Promise<any[]> {
+export async function loadTimeSeriesCache<T extends TimeSeriesData>(parentId: string, kind: 'hr' | 'gps'): Promise<T[]> {
   const cacheKey = getCacheKey(parentId, kind);
   const localData = await AsyncStorage.getItem(cacheKey);
   if (localData) {
