@@ -370,26 +370,3 @@ export interface Protocol {
   updatedAt: number;
 }
 
-export interface DeepWorkSession {
-  id: string; 
-  blockId?: string; 
-  taskId?: string;
-  startedAt: number; 
-  endedAt?: number; 
-  durationSec: number;
-  createdAt: number; 
-  updatedAt: number;
-}
-
-export type JournalType = 'integration' | 'shadow' | 'governance';
-
-export interface JournalEntry {
-  id: string; 
-  date: string;        // 'YYYY-MM-DD'
-  type: JournalType;
-  prompt?: string; 
-  body: string;
-  resistanceTag?: string;          // Jungian "where did I feel resistance"
-  createdAt: number; 
-  updatedAt: number;
-}

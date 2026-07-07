@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Task, TaskStatus } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
+import { generateId } from '@/utils/ids';
+import { applyLwwUpdate } from '@/utils/storeHelpers';
 
 interface TaskStore {
   tasks: Task[];
@@ -23,7 +25,7 @@ export const useTaskStore = create<TaskStore>()(
       hydrated: false,
 
       createTask: (title, notes, goalId, pillarId) => {
-        const id = `tsk_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        const id = generateId('tsk');
         const now = Date.now();
         const newTask: Task = {
           id,
@@ -40,7 +42,7 @@ export const useTaskStore = create<TaskStore>()(
           tasks: [...state.tasks, newTask],
         }));
 
-        useSyncStore.getState().enqueue('tasks', 'upsert', id, newTask as unknown as Record<string, unknown>);
+        useSyncStore.getState().enqueue('tasks', 'upsert', id, newTask);
         return id;
       },
 
@@ -54,7 +56,7 @@ export const useTaskStore = create<TaskStore>()(
               ...updates,
               updatedAt: Date.now(),
             };
-            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
           }
           return { tasks };
         });
@@ -71,7 +73,7 @@ export const useTaskStore = create<TaskStore>()(
               completedAt: Date.now(),
               updatedAt: Date.now(),
             };
-            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
           }
           return { tasks };
         });
@@ -88,7 +90,7 @@ export const useTaskStore = create<TaskStore>()(
               droppedAt: Date.now(),
               updatedAt: Date.now(),
             };
-            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
           }
           return { tasks };
         });
@@ -97,35 +99,10 @@ export const useTaskStore = create<TaskStore>()(
       setHydrated: () => set({ hydrated: true }),
 
       initializeSync: () => {
-        registerPullHandler('tasks', (updates: any) => {
-          if (!updates || updates.length === 0) return;
+        registerPullHandler('tasks', (row: Record<string, unknown>) => {
           set((state) => {
-            let changed = false;
-            const items = [...state.tasks];
-            for (const update of updates) {
-              const idx = items.findIndex((t) => t.id === update.recordId);
-              if (update.operation === 'delete') {
-                if (idx >= 0) {
-                  items.splice(idx, 1);
-                  changed = true;
-                }
-              } else {
-                const payload = update.payload as Task;
-                if (idx >= 0) {
-                  const currentUpdatedAt = items[idx].updatedAt || 0;
-                  const newUpdatedAt = payload.updatedAt || 0;
-                  if (newUpdatedAt > currentUpdatedAt) {
-                    items[idx] = payload;
-                    changed = true;
-                  }
-                } else {
-                  items.push(payload);
-                  changed = true;
-                }
-              }
-            }
-            if (!changed) return state;
-            return { tasks: items };
+            const nextItems = applyLwwUpdate(state.tasks, row);
+            return nextItems ? { tasks: nextItems } : state;
           });
         });
       },

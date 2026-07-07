@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TimeBlock, Protocol, BlockType } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
+import { generateId } from '@/utils/ids';
+import { applyLwwUpdate } from '@/utils/storeHelpers';
 
 interface TimelineStore {
   blocks: TimeBlock[];
@@ -29,7 +31,7 @@ export const useTimelineStore = create<TimelineStore>()(
       hydrated: false,
 
       createBlock: (date, startMin, endMin, label, type) => {
-        const id = `blk_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        const id = generateId('blk');
         const now = Date.now();
         const newBlock: TimeBlock = {
           id,
@@ -47,7 +49,7 @@ export const useTimelineStore = create<TimelineStore>()(
           blocks: [...state.blocks, newBlock],
         }));
 
-        useSyncStore.getState().enqueue('time_blocks', 'upsert', id, newBlock as unknown as Record<string, unknown>);
+        useSyncStore.getState().enqueue('time_blocks', 'upsert', id, newBlock);
         return id;
       },
 
@@ -61,7 +63,7 @@ export const useTimelineStore = create<TimelineStore>()(
               ...updates,
               updatedAt: Date.now(),
             };
-            useSyncStore.getState().enqueue('time_blocks', 'upsert', id, blocks[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('time_blocks', 'upsert', id, blocks[idx]);
           }
           return { blocks };
         });
@@ -75,7 +77,7 @@ export const useTimelineStore = create<TimelineStore>()(
       },
 
       createProtocol: (name, description, templates) => {
-        const id = `prt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        const id = generateId('prt');
         const now = Date.now();
         const newProtocol: Protocol = {
           id,
@@ -90,7 +92,7 @@ export const useTimelineStore = create<TimelineStore>()(
           protocols: [...state.protocols, newProtocol],
         }));
 
-        useSyncStore.getState().enqueue('protocols', 'upsert', id, newProtocol as unknown as Record<string, unknown>);
+        useSyncStore.getState().enqueue('protocols', 'upsert', id, newProtocol);
         return id;
       },
 
@@ -104,7 +106,7 @@ export const useTimelineStore = create<TimelineStore>()(
               ...updates,
               updatedAt: Date.now(),
             };
-            useSyncStore.getState().enqueue('protocols', 'upsert', id, protocols[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('protocols', 'upsert', id, protocols[idx]);
           }
           return { protocols };
         });
@@ -120,67 +122,17 @@ export const useTimelineStore = create<TimelineStore>()(
       setHydrated: () => set({ hydrated: true }),
 
       initializeSync: () => {
-        registerPullHandler('time_blocks', (updates: any) => {
-          if (!updates || updates.length === 0) return;
+        registerPullHandler('time_blocks', (row: Record<string, unknown>) => {
           set((state) => {
-            let changed = false;
-            const items = [...state.blocks];
-            for (const update of updates) {
-              const idx = items.findIndex((b) => b.id === update.recordId);
-              if (update.operation === 'delete') {
-                if (idx >= 0) {
-                  items.splice(idx, 1);
-                  changed = true;
-                }
-              } else {
-                const payload = update.payload as TimeBlock;
-                if (idx >= 0) {
-                  const currentUpdatedAt = items[idx].updatedAt || 0;
-                  const newUpdatedAt = payload.updatedAt || 0;
-                  if (newUpdatedAt > currentUpdatedAt) {
-                    items[idx] = payload;
-                    changed = true;
-                  }
-                } else {
-                  items.push(payload);
-                  changed = true;
-                }
-              }
-            }
-            if (!changed) return state;
-            return { blocks: items };
+            const nextItems = applyLwwUpdate(state.blocks, row);
+            return nextItems ? { blocks: nextItems } : state;
           });
         });
 
-        registerPullHandler('protocols', (updates: any) => {
-          if (!updates || updates.length === 0) return;
+        registerPullHandler('protocols', (row: Record<string, unknown>) => {
           set((state) => {
-            let changed = false;
-            const items = [...state.protocols];
-            for (const update of updates) {
-              const idx = items.findIndex((p) => p.id === update.recordId);
-              if (update.operation === 'delete') {
-                if (idx >= 0) {
-                  items.splice(idx, 1);
-                  changed = true;
-                }
-              } else {
-                const payload = update.payload as Protocol;
-                if (idx >= 0) {
-                  const currentUpdatedAt = items[idx].updatedAt || 0;
-                  const newUpdatedAt = payload.updatedAt || 0;
-                  if (newUpdatedAt > currentUpdatedAt) {
-                    items[idx] = payload;
-                    changed = true;
-                  }
-                } else {
-                  items.push(payload);
-                  changed = true;
-                }
-              }
-            }
-            if (!changed) return state;
-            return { protocols: items };
+            const nextItems = applyLwwUpdate(state.protocols, row);
+            return nextItems ? { protocols: nextItems } : state;
           });
         });
       },

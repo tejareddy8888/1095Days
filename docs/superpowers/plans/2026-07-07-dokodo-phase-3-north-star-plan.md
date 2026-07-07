@@ -1,6 +1,6 @@
 # Phase 3: North Star / Identity Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Create the Identity UI to display and manage the user's North Star (Strategy Statement, Pillars, 21 Precepts, and 1095-day countdown) and integrate it with the existing `identityStore`.
 
@@ -30,7 +30,7 @@
 - Produces: `identityStore.updateStrategyStatement(text: string)`
 - Produces: `identityStore.updatePillars(pillars: Pillar[])`
 
-- [ ] **Step 1: Write seed data file**
+- [x] **Step 1: Write seed data file**
 
 Create `data/dokkodo.ts`:
 ```typescript
@@ -61,7 +61,7 @@ export const DOKKODO_PRECEPTS: Precept[] = [
 ];
 ```
 
-- [ ] **Step 2: Write failing tests for store actions**
+- [x] **Step 2: Write failing tests for store actions**
 
 In `stores/__tests__/identityStore.test.ts`, add:
 ```typescript
@@ -80,12 +80,12 @@ In `stores/__tests__/identityStore.test.ts`, add:
   });
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `npm test identityStore`
 Expected: FAIL (functions not defined)
 
-- [ ] **Step 4: Implement store actions**
+- [x] **Step 4: Implement store actions**
 
 Modify `stores/identityStore.ts` to add these methods to the interface and implementation:
 ```typescript
@@ -118,12 +118,12 @@ import { Pillar } from '@/types';
       },
 ```
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `npm test identityStore`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add data/dokkodo.ts stores/identityStore.ts stores/__tests__/identityStore.test.ts
@@ -141,7 +141,7 @@ git commit -m "feat: add dokkodo precepts seed and identity store actions"
 **Interfaces:**
 - Consumes: `useIdentityStore`
 
-- [ ] **Step 1: Create Identity Screen**
+- [x] **Step 1: Create Identity Screen**
 
 Create `app/identity.tsx`:
 ```tsx
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
 });
 ```
 
-- [ ] **Step 2: Add Link from Settings**
+- [x] **Step 2: Add Link from Settings**
 
 Modify `app/(tabs)/settings.tsx` to add a button/link to the North Star. Add `useRouter` from `expo-router` and inside the settings list add:
 ```tsx
@@ -246,12 +246,12 @@ const router = useRouter();
 ```
 *(Make sure to import `Button` from `@/components/ui/Button` if not already imported).*
 
-- [ ] **Step 3: Run lint/typecheck**
+- [x] **Step 3: Run lint/typecheck**
 
 Run: `npm run typecheck && npm run lint`
 Expected: PASS
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add app/identity.tsx app/\(tabs\)/settings.tsx

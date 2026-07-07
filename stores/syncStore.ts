@@ -29,11 +29,11 @@ interface SyncStore {
   online: boolean;      // ephemeral, refreshed by NetInfo listener on launch
   authState: AuthState; // ephemeral, refreshed by initialize()
 
-  enqueue: (
+  enqueue: <T>(
     table: string,
     op: 'upsert' | 'delete',
     rowId: string,
-    payload?: Record<string, unknown>,
+    payload?: T,
   ) => void;
   drain: () => Promise<void>;
   sync: () => Promise<void>;
@@ -57,7 +57,7 @@ export const useSyncStore = create<SyncStore>()(
         set((state) => ({
           outbox: [
             ...state.outbox,
-            { seq: state.nextSeq, table, op, rowId, payload, ts: Date.now() },
+            { seq: state.nextSeq, table, op, rowId, payload: payload as Record<string, unknown>, ts: Date.now() },
           ],
           nextSeq: state.nextSeq + 1,
         }));

@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CaptureItem } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
+import { generateId } from '@/utils/ids';
+import { applyLwwUpdate } from '@/utils/storeHelpers';
 
 interface CaptureStore {
   captures: CaptureItem[];
@@ -22,7 +24,7 @@ export const useCaptureStore = create<CaptureStore>()(
       hydrated: false,
 
       addCapture: (text) => {
-        const id = `cap_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        const id = generateId('cap');
         const now = Date.now();
         const newItem: CaptureItem = {
           id,
@@ -36,7 +38,7 @@ export const useCaptureStore = create<CaptureStore>()(
           captures: [...state.captures, newItem],
         }));
 
-        useSyncStore.getState().enqueue('captures', 'upsert', id, newItem as unknown as Record<string, unknown>);
+        useSyncStore.getState().enqueue('captures', 'upsert', id, newItem);
       },
 
       markProcessed: (id, taskId) => {
@@ -52,7 +54,7 @@ export const useCaptureStore = create<CaptureStore>()(
               taskId,
               updatedAt: now,
             };
-            useSyncStore.getState().enqueue('captures', 'upsert', id, captures[idx] as unknown as Record<string, unknown>);
+            useSyncStore.getState().enqueue('captures', 'upsert', id, captures[idx]);
           }
           return { captures };
         });
@@ -68,35 +70,10 @@ export const useCaptureStore = create<CaptureStore>()(
       setHydrated: () => set({ hydrated: true }),
 
       initializeSync: () => {
-        registerPullHandler('captures', (updates: any) => {
-          if (!updates || updates.length === 0) return;
+        registerPullHandler('captures', (row: Record<string, unknown>) => {
           set((state) => {
-            let changed = false;
-            const items = [...state.captures];
-            for (const update of updates) {
-              const idx = items.findIndex((c) => c.id === update.recordId);
-              if (update.operation === 'delete') {
-                if (idx >= 0) {
-                  items.splice(idx, 1);
-                  changed = true;
-                }
-              } else {
-                const payload = update.payload as CaptureItem;
-                if (idx >= 0) {
-                  const currentUpdatedAt = items[idx].updatedAt || 0;
-                  const newUpdatedAt = payload.updatedAt || 0;
-                  if (newUpdatedAt > currentUpdatedAt) {
-                    items[idx] = payload;
-                    changed = true;
-                  }
-                } else {
-                  items.push(payload);
-                  changed = true;
-                }
-              }
-            }
-            if (!changed) return state;
-            return { captures: items };
+            const nextItems = applyLwwUpdate(state.captures, row);
+            return nextItems ? { captures: nextItems } : state;
           });
         });
       },
