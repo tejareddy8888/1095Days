@@ -721,7 +721,12 @@ export const useHikingStore = create<HikingStore>()(
         const updatedHistory = hikeHistory.map((hike) => {
           if (hike.id === id) {
             const updated = { ...hike, notes, updatedAt: Date.now() };
-            useSyncStore.getState().enqueue('hikes', 'upsert', updated.id, updated as any);
+            const strippedHike = {
+              ...updated,
+              heartRateReadings: undefined,
+              route: undefined,
+            };
+            useSyncStore.getState().enqueue('hikes', 'upsert', strippedHike.id, strippedHike as any);
             return updated;
           }
           return hike;

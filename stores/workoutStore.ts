@@ -451,7 +451,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
             const existingPR = updatedPRs.find(pr => pr.exerciseId === exerciseId && pr.type === type);
             if (!existingPR || value > existingPR.value) {
               const newPR: PersonalRecord = {
-                id: generateId('pr'),
+                id: existingPR ? existingPR.id : generateId('pr'),
                 exerciseId,
                 type,
                 value,
@@ -508,7 +508,11 @@ export const useWorkoutStore = create<WorkoutStore>()(
         const updatedHistory = history.map((wk) => {
           if (wk.id === workoutId) {
             const updated = { ...wk, ...updates, updatedAt: Date.now() };
-            useSyncStore.getState().enqueue('workouts', 'upsert', updated.id, updated as any);
+            const strippedWorkout = {
+              ...updated,
+              heartRateReadings: undefined,
+            };
+            useSyncStore.getState().enqueue('workouts', 'upsert', strippedWorkout.id, strippedWorkout as any);
             return updated;
           }
           return wk;
