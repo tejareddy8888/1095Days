@@ -8,12 +8,16 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Polyline, Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { LineChart } from 'react-native-chart-kit';
+
+import { loadTimeSeriesCache } from '@/utils/timeSeriesCache';
+import { HeartRateReading, GpsCoordinate } from '@/types';
 
 import { colors, spacing, textStyles, borderRadius, typography } from '@/constants/theme';
 import { useHikingStore } from '@/stores/hikingStore';
@@ -41,26 +45,39 @@ export default function HikeSummary() {
   const hike = hikeHistory.find((h) => h.id === id);
   const [notes, setNotes] = useState<string>('');
 
+  const [hrData, setHrData] = useState<HeartRateReading[]>([]);
+  const [routeData, setRouteData] = useState<GpsCoordinate[]>([]);
+  const [loading, setLoading] = useState(true);
+
   // Set notes when hike is loaded
   useEffect(() => {
     if (hike) {
       setNotes(hike.notes || '');
+      
+      Promise.all([
+        loadTimeSeriesCache<HeartRateReading>(hike.id, 'hr'),
+        loadTimeSeriesCache<GpsCoordinate>(hike.id, 'gps')
+      ]).then(([hr, gps]) => {
+        setHrData(hr || []);
+        setRouteData(gps || []);
+        setLoading(false);
+      });
     } else {
       router.replace('/');
     }
-  }, [hike]);
+  }, [hike?.id]);
 
   // Fit map coordinates
   useEffect(() => {
-    if (!IS_WEB && mapRef.current && hike && hike.route.length > 0) {
+    if (!IS_WEB && mapRef.current && routeData && routeData.length > 0) {
       setTimeout(() => {
-        mapRef.current?.fitToCoordinates(hike.route, {
+        mapRef.current?.fitToCoordinates(routeData, {
           edgePadding: { top: 40, right: 40, bottom: 40, left: 40 },
           animated: false,
         });
       }, 500);
     }
-  }, [hike?.route]);
+  }, [routeData]);
 
   if (!hike) return null;
 
@@ -69,7 +86,7 @@ export default function HikeSummary() {
     router.replace('/');
   };
 
-  const hrReadings = hike.heartRateReadings || [];
+  const hrReadings = hrData;
   const hasHRData = hrReadings.length > 2;
 
   // Format heart rate chart data
@@ -128,44 +145,48 @@ export default function HikeSummary() {
           </View>
 
           {/* Map View */}
-          <View style={styles.mapContainer}>
-            {IS_WEB ? (
-              <View style={styles.webMapPlaceholder}>
-                <Ionicons name="map-outline" size={32} color={colors.textTertiary} />
-                <Text style={styles.webMapText}>Map not supported on Web</Text>
-              </View>
-            ) : (
-              <MapView
-                ref={mapRef}
-                style={styles.map}
-                provider={PROVIDER_DEFAULT}
-                scrollEnabled={false}
-                zoomEnabled={false}
-                rotateEnabled={false}
-                pitchEnabled={false}
-              >
-                {hike.route.length > 0 && (
-                  <>
-                    <Polyline
-                      coordinates={hike.route}
-                      strokeColor={colors.primary}
-                      strokeWidth={4}
-                    />
-                    <Marker
-                      coordinate={hike.route[0]}
-                      title="Start"
-                      pinColor="green"
-                    />
-                    <Marker
-                      coordinate={hike.route[hike.route.length - 1]}
-                      title="Finish"
-                      pinColor="red"
-                    />
-                  </>
-                )}
-              </MapView>
-            )}
-          </View>
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: spacing.xl }} />
+          ) : (
+            <View style={styles.mapContainer}>
+              {IS_WEB ? (
+                <View style={styles.webMapPlaceholder}>
+                  <Ionicons name="map-outline" size={32} color={colors.textTertiary} />
+                  <Text style={styles.webMapText}>Map not supported on Web</Text>
+                </View>
+              ) : (
+                <MapView
+                  ref={mapRef}
+                  style={styles.map}
+                  provider={PROVIDER_DEFAULT}
+                  scrollEnabled={false}
+                  zoomEnabled={false}
+                  rotateEnabled={false}
+                  pitchEnabled={false}
+                >
+                  {routeData.length > 0 && (
+                    <>
+                      <Polyline
+                        coordinates={routeData}
+                        strokeColor={colors.primary}
+                        strokeWidth={4}
+                      />
+                      <Marker
+                        coordinate={routeData[0]}
+                        title="Start"
+                        pinColor="green"
+                      />
+                      <Marker
+                        coordinate={routeData[routeData.length - 1]}
+                        title="Finish"
+                        pinColor="red"
+                      />
+                    </>
+                  )}
+                </MapView>
+              )}
+            </View>
+          )}
 
           {/* Stats Overview */}
           <View style={styles.statsGrid}>
@@ -249,38 +270,42 @@ export default function HikeSummary() {
           </View>
 
           {/* Elevation Profile Chart */}
-          {hike.route.length > 2 && (
-            <View style={styles.section}>
-              <ElevationChart
-                route={hike.route}
-                distanceUnit={userProfile.distanceUnit}
-                height={160}
-              />
-            </View>
-          )}
+          {loading ? null : (
+            <>
+              {routeData.length > 2 && (
+                <View style={styles.section}>
+                  <ElevationChart
+                    route={routeData}
+                    distanceUnit={userProfile.distanceUnit}
+                    height={160}
+                  />
+                </View>
+              )}
 
-          {/* Heart Rate Chart */}
-          {hasHRData && hrChartData && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Heart Rate Over Time</Text>
-              <View style={styles.chartContainer}>
-                <LineChart
-                  data={hrChartData}
-                  width={screenWidth - spacing.lg * 2 - spacing.md * 2}
-                  height={160}
-                  chartConfig={{
-                    backgroundGradientFrom: colors.backgroundSecondary,
-                    backgroundGradientTo: colors.backgroundSecondary,
-                    color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`,
-                    labelColor: (opacity = 1) => colors.textTertiary,
-                    decimalPlaces: 0,
-                    propsForDots: { r: '0' },
-                  }}
-                  bezier
-                  style={{ borderRadius: borderRadius.lg }}
-                />
-              </View>
-            </View>
+              {/* Heart Rate Chart */}
+              {hasHRData && hrChartData && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Heart Rate Over Time</Text>
+                  <View style={styles.chartContainer}>
+                    <LineChart
+                      data={hrChartData}
+                      width={screenWidth - spacing.lg * 2 - spacing.md * 2}
+                      height={160}
+                      chartConfig={{
+                        backgroundGradientFrom: colors.backgroundSecondary,
+                        backgroundGradientTo: colors.backgroundSecondary,
+                        color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`,
+                        labelColor: (opacity = 1) => colors.textTertiary,
+                        decimalPlaces: 0,
+                        propsForDots: { r: '0' },
+                      }}
+                      bezier
+                      style={{ borderRadius: borderRadius.lg }}
+                    />
+                  </View>
+                </View>
+              )}
+            </>
           )}
 
           {/* Notes */}

@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -21,6 +22,9 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui';
 import { ZoneSpectrumBar } from '@/components/workout/ZoneSpectrumBar';
 import { getHrZone } from '@/utils/hrZones';
+
+import { HeartRateReading } from '@/types';
+import { loadTimeSeriesCache } from '@/utils/timeSeriesCache';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -42,6 +46,18 @@ export default function WorkoutSummaryScreen() {
   const workout = history.find((w) => w.id === id);
 
   const [notes, setNotes] = useState<string>(workout?.notes || '');
+  const [hrData, setHrData] = useState<HeartRateReading[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Lazy load HR data
+  useEffect(() => {
+    if (workout) {
+      loadTimeSeriesCache<HeartRateReading>(workout.id, 'hr').then(data => {
+        setHrData(data || []);
+        setLoading(false);
+      });
+    }
+  }, [workout?.id]);
 
   // If workout not found (shouldn't happen), go back
   useEffect(() => {
@@ -68,7 +84,7 @@ export default function WorkoutSummaryScreen() {
 
   // Time-in-zone: bucket the gap before each reading into its HR zone.
   const zoneSeconds = [0, 0, 0, 0, 0];
-  const hrReadings = workout.heartRateReadings ?? [];
+  const hrReadings = hrData;
   for (let i = 1; i < hrReadings.length; i++) {
     const dt = (hrReadings[i].timestamp - hrReadings[i - 1].timestamp) / 1000;
     if (dt <= 0 || dt > 30) continue; // skip gaps / pauses
@@ -78,11 +94,11 @@ export default function WorkoutSummaryScreen() {
   const hasZoneData = zoneSeconds.some((s) => s > 0);
 
   // HR Chart Data
-  const hasHRData = (workout.heartRateReadings?.length || 0) > 2;
+  const hasHRData = hrData.length > 2;
   let hrChartData = null;
-  if (hasHRData && workout.heartRateReadings) {
+  if (hasHRData) {
     // Sample readings if too many (max 20 for chart clarity)
-    const readings = workout.heartRateReadings;
+    const readings = hrData;
     const step = Math.ceil(readings.length / 20);
     const sampled = readings.filter((_, i) => i % step === 0);
     
@@ -160,35 +176,41 @@ export default function WorkoutSummaryScreen() {
           </View>
 
           {/* Heart Rate Chart */}
-          {hasHRData && hrChartData && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Heart Rate Performance</Text>
-              <View style={styles.chartContainer}>
-                <LineChart
-                  data={hrChartData}
-                  width={screenWidth - spacing.lg * 2}
-                  height={180}
-                  chartConfig={{
-                    backgroundGradientFrom: colors.backgroundSecondary,
-                    backgroundGradientTo: colors.backgroundSecondary,
-                    color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`,
-                    labelColor: (opacity = 1) => colors.textTertiary,
-                    decimalPlaces: 0,
-                    propsForDots: { r: "0" }, // hide dots for cleaner line
-                  }}
-                  bezier
-                  style={{ borderRadius: borderRadius.lg }}
-                />
-              </View>
-            </View>
-          )}
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: spacing.xl }} />
+          ) : (
+            <>
+              {hasHRData && hrChartData && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Heart Rate Performance</Text>
+                  <View style={styles.chartContainer}>
+                    <LineChart
+                      data={hrChartData}
+                      width={screenWidth - spacing.lg * 2}
+                      height={180}
+                      chartConfig={{
+                        backgroundGradientFrom: colors.backgroundSecondary,
+                        backgroundGradientTo: colors.backgroundSecondary,
+                        color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`,
+                        labelColor: (opacity = 1) => colors.textTertiary,
+                        decimalPlaces: 0,
+                        propsForDots: { r: "0" }, // hide dots for cleaner line
+                      }}
+                      bezier
+                      style={{ borderRadius: borderRadius.lg }}
+                    />
+                  </View>
+                </View>
+              )}
 
-          {/* Time in Zone */}
-          {hasZoneData && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Time in Zone</Text>
-              <ZoneSpectrumBar seconds={zoneSeconds} />
-            </View>
+              {/* Time in Zone */}
+              {hasZoneData && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Time in Zone</Text>
+                  <ZoneSpectrumBar seconds={zoneSeconds} />
+                </View>
+              )}
+            </>
           )}
 
           {/* Exercises Done */}
