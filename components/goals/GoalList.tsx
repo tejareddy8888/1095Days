@@ -159,3 +159,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textTertiary,
   },
 });
+
+GoalItem.displayName = 'GoalItem';
+GoalList.displayName = 'GoalList';
+

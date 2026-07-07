@@ -63,3 +63,6 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.sm,
   },
 });
+
+GlobalCaptureBar.displayName = 'GlobalCaptureBar';
+

@@ -91,8 +91,8 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       if (capture) {
         markProcessed(capture.id, finalTaskId);
       }
-    } else {
-      updateTask(finalTaskId, {
+    } else if (taskId) {
+      updateTask(taskId, {
         title: title.trim(),
         notes: notes.trim() || null,
         scheduledDate: scheduledDate.trim() || null,

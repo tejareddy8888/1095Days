@@ -140,3 +140,6 @@ const styles = StyleSheet.create({
   blockTypeFuel: { borderColor: colors.success },
   blockTypeTrain: { borderColor: colors.primary },
 });
+
+TimeBlockTimeline.displayName = 'TimeBlockTimeline';
+

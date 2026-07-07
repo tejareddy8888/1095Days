@@ -296,3 +296,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
 });
+
+ProtocolApplier.displayName = 'ProtocolApplier';
+

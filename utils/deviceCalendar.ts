@@ -77,7 +77,7 @@ export async function fetchDayEvents(
     const calendars = await Calendar.getCalendarsAsync(
       Calendar.EntityTypes.EVENT,
     );
-    const calendarIds = calendars.map((c) => c.id);
+    const calendarIds = calendars.map((c: Calendar.Calendar) => c.id);
 
     if (calendarIds.length === 0) return [];
 
@@ -89,12 +89,12 @@ export async function fetchDayEvents(
     );
 
     // ---- map to our lightweight shape ----
-    const events: CalendarEvent[] = rawEvents.map((e) => {
+    const events: CalendarEvent[] = rawEvents.map((e: Calendar.Event) => {
       const start = new Date(e.startDate);
       const end = new Date(e.endDate);
 
       // Look up the calendar colour when available
-      const cal = calendars.find((c) => c.id === e.calendarId);
+      const cal = calendars.find((c: Calendar.Calendar) => c.id === e.calendarId);
 
       return {
         id: e.id,

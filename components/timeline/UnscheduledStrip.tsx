@@ -87,3 +87,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 });
+
+UnscheduledStrip.displayName = 'UnscheduledStrip';
+
