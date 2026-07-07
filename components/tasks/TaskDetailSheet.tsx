@@ -25,24 +25,28 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const [scheduledDate, setScheduledDate] = useState('');
   const [estimateMin, setEstimateMin] = useState('');
   const [reminderAt, setReminderAt] = useState('');
+  const [isProcessMode, setIsProcessMode] = useState(false);
 
   const prevVisible = useRef(false);
 
   useEffect(() => {
     if (visible && !prevVisible.current) {
       if (task) {
+        setIsProcessMode(false);
         setTitle(task.title);
         setNotes(task.notes || '');
         setScheduledDate(task.scheduledDate || '');
         setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
         setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
       } else if (capture) {
+        setIsProcessMode(true);
         setTitle(capture.text);
         setNotes('');
         setScheduledDate('');
         setEstimateMin('');
         setReminderAt('');
       } else {
+        setIsProcessMode(false);
         setTitle('');
         setNotes('');
         setScheduledDate('');
@@ -56,6 +60,15 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const handleSave = () => {
     if (!title.trim()) return;
 
+    if (estimateMin.trim() !== '' && !/^\d+$/.test(estimateMin.trim())) {
+      Alert.alert('Invalid Input', 'Please enter a valid number for duration.');
+      return;
+    }
+    if (reminderAt.trim() !== '' && !/^\d+$/.test(reminderAt.trim())) {
+      Alert.alert('Invalid Input', 'Please enter a valid number for reminder.');
+      return;
+    }
+
     let finalTaskId = taskId;
 
     if (!taskId) {
@@ -66,15 +79,6 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
     }
     
     if (finalTaskId) {
-      if (estimateMin.trim() !== '' && !/^\d+$/.test(estimateMin.trim())) {
-        Alert.alert('Invalid Input', 'Please enter a valid number for duration.');
-        return;
-      }
-      if (reminderAt.trim() !== '' && !/^\d+$/.test(reminderAt.trim())) {
-        Alert.alert('Invalid Input', 'Please enter a valid number for reminder.');
-        return;
-      }
-      
       const parsedEstimate = estimateMin.trim() !== '' ? parseInt(estimateMin.trim(), 10) : undefined;
       const parsedReminder = reminderAt.trim() !== '' ? parseInt(reminderAt.trim(), 10) : undefined;
       
@@ -99,7 +103,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>{capture ? 'Process Capture' : 'Edit Task'}</Text>
+            <Text style={styles.title}>{isProcessMode ? 'Process Capture' : 'Edit Task'}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={theme.colors.textSecondary} />
             </TouchableOpacity>
