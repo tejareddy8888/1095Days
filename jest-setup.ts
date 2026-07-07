@@ -103,5 +103,11 @@ jest.mock('expo-constants', () => ({
   },
 }));
 
+// Mock NetInfo
+jest.mock('@react-native-community/netinfo', () => ({
+  addEventListener: jest.fn(() => jest.fn()),
+  fetch: jest.fn().mockResolvedValue({ isConnected: true }),
+}));
+
 // Mock Reanimated
 (global as any).ReanimatedDataMock = { now: () => Date.now() };

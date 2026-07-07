@@ -101,7 +101,9 @@
       "backgroundColor": "#0C0D10"
     },
     "extra": {
-      "router": {}
+      "router": {},
+      "supabaseUrl": "",
+      "supabaseAnonKey": ""
     }
   }
 }
