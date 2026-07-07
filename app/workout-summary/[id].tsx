@@ -85,7 +85,11 @@ export default function WorkoutSummaryScreen() {
     if (workout) {
       updateHistoryWorkout(workout.id, { notes });
     }
-    router.replace('/');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
   };
 
   const totalVolume = workout
@@ -142,8 +146,13 @@ export default function WorkoutSummaryScreen() {
       >
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <Text style={styles.title}>Workout Summary</Text>
-            <Text style={styles.subtitle} numberOfLines={1}>{workout.name || 'Untitled Workout'}</Text>
+            <Pressable onPress={handleDone} style={styles.backButton} hitSlop={10}>
+              <Ionicons name="chevron-back" size={28} color={colors.primary} />
+            </Pressable>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.title}>Workout Summary</Text>
+              <Text style={styles.subtitle} numberOfLines={1}>{workout.name || 'Untitled Workout'}</Text>
+            </View>
           </View>
 
           {/* Stats Overview */}
@@ -292,6 +301,17 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: spacing.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  backButton: {
+    position: 'absolute',
+    left: 0,
+    padding: spacing.xs,
+  },
+  headerTextContainer: {
     alignItems: 'center',
   },
   title: {

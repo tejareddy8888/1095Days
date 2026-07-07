@@ -9,6 +9,7 @@ import {
   Platform,
   Dimensions,
   ActivityIndicator,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -99,7 +100,11 @@ export default function HikeSummary() {
     if (hike) {
       updateHistoricalHikeNotes(hike.id, notes);
     }
-    router.replace('/');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
   };
 
   const hrReadings = hrData;
@@ -158,8 +163,13 @@ export default function HikeSummary() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Hike Summary</Text>
-            <Text style={styles.subtitle}>{hike.name}</Text>
+            <Pressable onPress={handleDone} style={styles.backButton} hitSlop={10}>
+              <Ionicons name="chevron-back" size={28} color="#10B981" />
+            </Pressable>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.title}>Hike Summary</Text>
+              <Text style={styles.subtitle}>{hike.name}</Text>
+            </View>
           </View>
 
           {/* Map View */}
@@ -365,6 +375,17 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  backButton: {
+    position: 'absolute',
+    left: 0,
+    padding: spacing.xs,
+  },
+  headerTextContainer: {
     alignItems: 'center',
   },
   title: {
