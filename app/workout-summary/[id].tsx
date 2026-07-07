@@ -51,13 +51,27 @@ export default function WorkoutSummaryScreen() {
 
   // Lazy load HR data
   useEffect(() => {
+    let isMounted = true;
     if (workout) {
-      loadTimeSeriesCache<HeartRateReading>(workout.id, 'hr').then(data => {
-        setHrData(data || []);
-        setLoading(false);
-      });
+      loadTimeSeriesCache<HeartRateReading>(workout.id, 'hr')
+        .then(data => {
+          if (isMounted) {
+            setHrData(data || []);
+          }
+        })
+        .catch(error => {
+          console.error('Error loading time series data:', error);
+        })
+        .finally(() => {
+          if (isMounted) {
+            setLoading(false);
+          }
+        });
     }
-  }, [workout?.id]);
+    return () => {
+      isMounted = false;
+    };
+  }, [workout]);
 
   // If workout not found (shouldn't happen), go back
   useEffect(() => {

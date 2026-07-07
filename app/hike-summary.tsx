@@ -51,21 +51,35 @@ export default function HikeSummary() {
 
   // Set notes when hike is loaded
   useEffect(() => {
+    let isMounted = true;
     if (hike) {
       setNotes(hike.notes || '');
       
       Promise.all([
         loadTimeSeriesCache<HeartRateReading>(hike.id, 'hr'),
         loadTimeSeriesCache<GpsCoordinate>(hike.id, 'gps')
-      ]).then(([hr, gps]) => {
-        setHrData(hr || []);
-        setRouteData(gps || []);
-        setLoading(false);
-      });
+      ])
+        .then(([hr, gps]) => {
+          if (isMounted) {
+            setHrData(hr || []);
+            setRouteData(gps || []);
+          }
+        })
+        .catch(error => {
+          console.error('Error loading time series data:', error);
+        })
+        .finally(() => {
+          if (isMounted) {
+            setLoading(false);
+          }
+        });
     } else {
       router.replace('/');
     }
-  }, [hike?.id]);
+    return () => {
+      isMounted = false;
+    };
+  }, [hike, router]);
 
   // Fit map coordinates
   useEffect(() => {
