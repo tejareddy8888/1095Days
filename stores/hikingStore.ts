@@ -22,6 +22,8 @@ import {
   stopHikingForegroundService,
 } from '@/utils/notifications';
 import { saveHikeToHealthKit } from '@/utils/healthKit';
+import { saveTimeSeriesChunks } from '@/utils/timeSeriesCache';
+import { useSyncStore, registerPullHandler } from './syncStore';
 import {
   haversineDistance,
   calculateElevationChange,
@@ -652,8 +654,27 @@ export const useHikingStore = create<HikingStore>()(
           saveHikeToHealthKit(finishedHike).catch(console.error);
         }
 
+        const hrReadings = finishedHike.heartRateReadings || [];
+        if (hrReadings.length > 0) {
+          saveTimeSeriesChunks(finishedHike.id, 'hike', 'hr', hrReadings).catch(console.error);
+        }
+        
+        const route = finishedHike.route || [];
+        if (route.length > 0) {
+          saveTimeSeriesChunks(finishedHike.id, 'hike', 'gps', route).catch(console.error);
+        }
+
+        const strippedHike = {
+          ...finishedHike,
+          heartRateReadings: undefined,
+          route: undefined,
+          updatedAt: Date.now(),
+        };
+
+        useSyncStore.getState().enqueue('hikes', 'upsert', strippedHike.id, strippedHike as any);
+
         set({
-          hikeHistory: [finishedHike, ...hikeHistory],
+          hikeHistory: [strippedHike, ...hikeHistory],
           activeHike: null,
           lastFinishedHikeId: finishedHike.id,
           _locationSub: null,
@@ -697,9 +718,14 @@ export const useHikingStore = create<HikingStore>()(
 
       updateHistoricalHikeNotes: (id, notes) => {
         const { hikeHistory } = get();
-        const updatedHistory = hikeHistory.map((hike) =>
-          hike.id === id ? { ...hike, notes } : hike
-        );
+        const updatedHistory = hikeHistory.map((hike) => {
+          if (hike.id === id) {
+            const updated = { ...hike, notes, updatedAt: Date.now() };
+            useSyncStore.getState().enqueue('hikes', 'upsert', updated.id, updated as any);
+            return updated;
+          }
+          return hike;
+        });
         set({ hikeHistory: updatedHistory });
       },
 
@@ -726,3 +752,22 @@ export const useHikingStore = create<HikingStore>()(
     }
   )
 );
+
+registerPullHandler('hikes', (row) => {
+  const { hikeHistory } = useHikingStore.getState();
+  const existingIndex = hikeHistory.findIndex((h) => h.id === row.id);
+  const incoming = row as unknown as HikeData;
+  
+  if (existingIndex >= 0) {
+    const existing = hikeHistory[existingIndex];
+    const currentUpdatedAt = existing.updatedAt || 0;
+    const newUpdatedAt = incoming.updatedAt || 0;
+    if (newUpdatedAt > currentUpdatedAt) {
+      const newHistory = [...hikeHistory];
+      newHistory[existingIndex] = { ...existing, ...incoming };
+      useHikingStore.setState({ hikeHistory: newHistory });
+    }
+  } else {
+    useHikingStore.setState({ hikeHistory: [incoming, ...hikeHistory] });
+  }
+});

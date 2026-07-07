@@ -13,6 +13,8 @@ import { useSettingsStore } from './settingsStore';
 import { useBLEStore } from './bleStore';
 import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
 import { saveWorkoutToHealthKit } from '@/utils/healthKit';
+import { saveTimeSeriesChunks } from '@/utils/timeSeriesCache';
+import { useSyncStore, registerPullHandler } from './syncStore';
 
 interface WorkoutStore {
   activeWorkout: Workout | null;
@@ -455,6 +457,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 value,
                 date: completedAt,
                 workoutId: finishedWorkout.id,
+                updatedAt: Date.now(),
               };
               if (existingPR) {
                 updatedPRs = updatedPRs.map(pr => pr.id === existingPR.id ? newPR : pr);
@@ -469,8 +472,27 @@ export const useWorkoutStore = create<WorkoutStore>()(
           checkAndUpdatePR('maxDuration', maxDuration);
         });
 
+        const hrReadings = finishedWorkout.heartRateReadings || [];
+        if (hrReadings.length > 0) {
+          saveTimeSeriesChunks(finishedWorkout.id, 'workout', 'hr', hrReadings).catch(console.error);
+        }
+
+        const strippedWorkout = {
+          ...finishedWorkout,
+          heartRateReadings: undefined,
+          updatedAt: Date.now(),
+        };
+
+        useSyncStore.getState().enqueue('workouts', 'upsert', strippedWorkout.id, strippedWorkout as any);
+
+        updatedPRs.forEach(pr => {
+          if (pr.workoutId === finishedWorkout.id) {
+            useSyncStore.getState().enqueue('personal_records', 'upsert', pr.id, pr as any);
+          }
+        });
+
         set({
-          history: [finishedWorkout, ...history],
+          history: [strippedWorkout, ...history],
           activeWorkout: null,
           personalRecords: updatedPRs,
           lastFinishedWorkoutId: finishedWorkout.id,
@@ -483,9 +505,14 @@ export const useWorkoutStore = create<WorkoutStore>()(
 
       updateHistoryWorkout: (workoutId, updates) => {
         const { history } = get();
-        const updatedHistory = history.map((wk) =>
-          wk.id === workoutId ? { ...wk, ...updates } : wk
-        );
+        const updatedHistory = history.map((wk) => {
+          if (wk.id === workoutId) {
+            const updated = { ...wk, ...updates, updatedAt: Date.now() };
+            useSyncStore.getState().enqueue('workouts', 'upsert', updated.id, updated as any);
+            return updated;
+          }
+          return wk;
+        });
         set({ history: updatedHistory });
       },
 
@@ -593,4 +620,42 @@ useBLEStore.subscribe((state, prev) => {
     rrIntervals: [...rrIntervals],
   });
   clearRRIntervals();
+});
+
+registerPullHandler('workouts', (row) => {
+  const { history } = useWorkoutStore.getState();
+  const existingIndex = history.findIndex((w) => w.id === row.id);
+  const incoming = row as unknown as Workout;
+  
+  if (existingIndex >= 0) {
+    const existing = history[existingIndex];
+    const currentUpdatedAt = existing.updatedAt || 0;
+    const newUpdatedAt = incoming.updatedAt || 0;
+    if (newUpdatedAt > currentUpdatedAt) {
+      const newHistory = [...history];
+      newHistory[existingIndex] = { ...existing, ...incoming };
+      useWorkoutStore.setState({ history: newHistory });
+    }
+  } else {
+    useWorkoutStore.setState({ history: [incoming, ...history] });
+  }
+});
+
+registerPullHandler('personal_records', (row) => {
+  const { personalRecords } = useWorkoutStore.getState();
+  const existingIndex = personalRecords.findIndex((pr) => pr.id === row.id);
+  const incoming = row as unknown as PersonalRecord;
+  
+  if (existingIndex >= 0) {
+    const existing = personalRecords[existingIndex];
+    const currentUpdatedAt = existing.updatedAt || 0;
+    const newUpdatedAt = incoming.updatedAt || 0;
+    if (newUpdatedAt > currentUpdatedAt) {
+      const newRecords = [...personalRecords];
+      newRecords[existingIndex] = { ...existing, ...incoming };
+      useWorkoutStore.setState({ personalRecords: newRecords });
+    }
+  } else {
+    useWorkoutStore.setState({ personalRecords: [incoming, ...personalRecords] });
+  }
 });
