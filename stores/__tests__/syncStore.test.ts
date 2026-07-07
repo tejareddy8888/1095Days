@@ -48,3 +48,61 @@ describe('drain', () => {
     expect(useSyncStore.getState().outbox).toHaveLength(1);
   });
 });
+
+function fakeAuthDb(opts: { session?: boolean; signInError?: boolean }) {
+  return {
+    auth: {
+      getSession: jest
+        .fn()
+        .mockResolvedValue({ data: { session: opts.session ? { user: { id: 'u1' } } : null } }),
+      signInAnonymously: jest
+        .fn()
+        .mockResolvedValue(opts.signInError ? { error: new Error('offline') } : { data: {}, error: null }),
+    },
+  } as never;
+}
+
+describe('sync', () => {
+  it('restores cached session, drains, pulls profile into the registered handler', async () => {
+    const db = fakeAuthDb({ session: true });
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(db);
+    jest.spyOn(sync, 'drainOutbox').mockResolvedValue({ drained: [] });
+    jest.spyOn(sync, 'pullProfile').mockResolvedValue({ north_star: null, updated_at: 7 });
+    const handler = jest.fn();
+    const { registerPullHandler } = require('../syncStore');
+    registerPullHandler('profiles', handler);
+
+    await useSyncStore.getState().sync();
+
+    expect(useSyncStore.getState().authState).toBe('signedIn');
+    expect(handler).toHaveBeenCalledWith({ north_star: null, updated_at: 7 });
+    expect(useSyncStore.getState().lastSyncAt).not.toBeNull();
+  });
+
+  it('signs in anonymously when no cached session exists', async () => {
+    const db = fakeAuthDb({ session: false });
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(db);
+    jest.spyOn(sync, 'drainOutbox').mockResolvedValue({ drained: [] });
+    jest.spyOn(sync, 'pullProfile').mockResolvedValue(null);
+
+    await useSyncStore.getState().sync();
+
+    expect((db as any).auth.signInAnonymously).toHaveBeenCalled();
+    expect(useSyncStore.getState().authState).toBe('signedIn');
+  });
+
+  it('degrades to signedOut when anonymous sign-in fails (offline) without throwing', async () => {
+    const db = fakeAuthDb({ session: false, signInError: true });
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(db);
+
+    await expect(useSyncStore.getState().sync()).resolves.toBeUndefined();
+    expect(useSyncStore.getState().authState).toBe('signedOut');
+    expect(useSyncStore.getState().lastSyncAt).toBeNull();
+  });
+
+  it('no-ops silently in local-only mode', async () => {
+    jest.spyOn(sync, 'getSupabase').mockReturnValue(null);
+    await expect(useSyncStore.getState().sync()).resolves.toBeUndefined();
+    expect(useSyncStore.getState().authState).toBe('unknown');
+  });
+});

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 import { OutboxEntry } from '@/types';
 import * as sync from '@/utils/sync';
 
@@ -31,6 +32,8 @@ interface SyncStore {
     payload?: Record<string, unknown>,
   ) => void;
   drain: () => Promise<void>;
+  sync: () => Promise<void>;
+  initialize: () => void;
 
   hydrated: boolean;
   setHydrated: () => void;
@@ -65,6 +68,37 @@ export const useSyncStore = create<SyncStore>()(
           const done = new Set(drained);
           set((state) => ({ outbox: state.outbox.filter((e) => !done.has(e.seq)) }));
         }
+      },
+
+      sync: async () => {
+        const db = sync.getSupabase();
+        if (!db) return; // local-only mode — no keys configured
+        try {
+          const { data } = await db.auth.getSession();
+          if (!data.session) {
+            const { error } = await db.auth.signInAnonymously();
+            if (error) {
+              set({ authState: 'signedOut' }); // offline or cloud down — retry on reconnect
+              return;
+            }
+          }
+          set({ authState: 'signedIn' });
+          await get().drain();
+          const row = await sync.pullProfile(db);
+          if (row) getPullHandler('profiles')?.(row);
+          set({ lastSyncAt: Date.now() });
+        } catch {
+          set({ authState: 'signedOut' }); // never throw into callers — cloud is optional
+        }
+      },
+
+      initialize: () => {
+        NetInfo.addEventListener((state) => {
+          const online = !!state.isConnected;
+          set({ online });
+          if (online) get().sync();
+        });
+        get().sync(); // fire-and-forget; splash gates on local hydration only
       },
 
       setHydrated: () => set({ hydrated: true }),
