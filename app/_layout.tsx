@@ -25,6 +25,8 @@ import {
 import { colors } from '@/constants/theme';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useBLEStore } from '@/stores/bleStore';
+import { useSyncStore } from '@/stores/syncStore';
+import '@/stores/identityStore'; // registers the profiles pull handler
 import { setupNotifications } from '@/utils/notifications';
 
 if (Platform.OS !== 'web') {
@@ -63,6 +65,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== 'web') {
       initialize();
+      useSyncStore.getState().initialize(); // fire-and-forget — splash gates on local hydration only
       setupNotifications().catch(console.error);
     }
   }, [initialize]);
