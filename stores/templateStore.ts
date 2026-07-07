@@ -8,7 +8,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Template } from '@/types';
-import { useSyncStore } from './syncStore';
+import { useSyncStore, registerPullHandler } from './syncStore';
 
 // Seed data representing a basic PPL routine
 const seedTemplates: Template[] = [
@@ -84,7 +84,7 @@ export const useTemplateStore = create<TemplateStore>()(
           updatedAt: Date.now(),
         };
         set((state) => ({ templates: [...state.templates, newTemplate] }));
-        useSyncStore.getState().enqueue('templates', 'upsert', newTemplate.id, newTemplate);
+        useSyncStore.getState().enqueue('templates', 'upsert', newTemplate.id, newTemplate as unknown as Record<string, unknown>);
       },
 
       updateTemplate: (id, updates) => {
@@ -97,7 +97,7 @@ export const useTemplateStore = create<TemplateStore>()(
           return { templates };
         });
         if (updatedTemplate) {
-          useSyncStore.getState().enqueue('templates', 'upsert', id, updatedTemplate);
+          useSyncStore.getState().enqueue('templates', 'upsert', id, updatedTemplate as unknown as Record<string, unknown>);
         }
       },
 
@@ -105,7 +105,7 @@ export const useTemplateStore = create<TemplateStore>()(
         set((state) => ({
           templates: state.templates.filter((tpl) => tpl.id !== id),
         }));
-        useSyncStore.getState().enqueue('templates', 'delete', id, null);
+        useSyncStore.getState().enqueue('templates', 'delete', id, undefined);
       },
 
       getTemplateById: (id) => {
@@ -117,7 +117,7 @@ export const useTemplateStore = create<TemplateStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('templates', (updates: any) => {
+        registerPullHandler('templates', (updates: any) => {
           if (!updates || updates.length === 0) return;
           set((state) => {
             let changed = false;

@@ -81,21 +81,23 @@ export default function WorkoutSummaryScreen() {
     }
   }, [workout]);
 
-  if (!workout) return null;
-
   const handleDone = () => {
-    updateHistoryWorkout(workout.id, { notes });
+    if (workout) {
+      updateHistoryWorkout(workout.id, { notes });
+    }
     router.replace('/');
   };
 
-  const totalVolume = workout.exercises.reduce((acc, ex) => {
-    const exerciseVolume = ex.sets.reduce((setAcc, set) => {
-      return setAcc + (set.weight || 0) * (set.reps || 0);
-    }, 0);
-    return acc + exerciseVolume;
-  }, 0);
+  const totalVolume = workout
+    ? workout.exercises.reduce((acc, ex) => {
+        const exerciseVolume = ex.sets.reduce((setAcc, set) => {
+          return setAcc + (set.weight || 0) * (set.reps || 0);
+        }, 0);
+        return acc + exerciseVolume;
+      }, 0)
+    : 0;
 
-  const totalSets = workout.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+  const totalSets = workout ? workout.exercises.reduce((acc, ex) => acc + ex.sets.length, 0) : 0;
 
   // Time-in-zone: bucket the gap before each reading into its HR zone.
   const { zoneSeconds, hasZoneData } = useMemo(() => {
@@ -129,6 +131,8 @@ export default function WorkoutSummaryScreen() {
       }]
     };
   }, [hrData, hasHRData]);
+
+  if (!workout) return null;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

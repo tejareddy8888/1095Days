@@ -95,10 +95,10 @@ export default function HikeSummary() {
     }
   }, [routeData]);
 
-  if (!hike) return null;
-
   const handleDone = () => {
-    updateHistoricalHikeNotes(hike.id, notes);
+    if (hike) {
+      updateHistoricalHikeNotes(hike.id, notes);
+    }
     router.replace('/');
   };
 
@@ -146,6 +146,8 @@ export default function HikeSummary() {
     }
     return `${m}m ${s}s`;
   };
+
+  if (!hike) return null;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

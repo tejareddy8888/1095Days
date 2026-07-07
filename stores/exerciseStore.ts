@@ -10,7 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Exercise, ExerciseCategory, MuscleGroup, EquipmentType, ExerciseType } from '@/types';
 import { seedExercises } from '@/data/exercises';
-import { useSyncStore } from './syncStore';
+import { useSyncStore, registerPullHandler } from './syncStore';
 
 // ─── Filter types ──────────────────────────────────────────────────
 
@@ -135,7 +135,7 @@ export const useExerciseStore = create<ExerciseStore>()(
           exercises: [...seedExercises, ...state.customExercises, newExercise],
         }));
 
-        useSyncStore.getState().enqueue('exercises', 'upsert', newExercise.id, newExercise);
+        useSyncStore.getState().enqueue('exercises', 'upsert', newExercise.id, newExercise as unknown as Record<string, unknown>);
 
         return newExercise;
       },
@@ -148,7 +148,7 @@ export const useExerciseStore = create<ExerciseStore>()(
             exercises: [...seedExercises, ...updated],
           };
         });
-        useSyncStore.getState().enqueue('exercises', 'delete', id, null);
+        useSyncStore.getState().enqueue('exercises', 'delete', id, undefined);
       },
 
       getExerciseById: (id) => {
@@ -170,7 +170,7 @@ export const useExerciseStore = create<ExerciseStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('exercises', (updates: any) => {
+        registerPullHandler('exercises', (updates: any) => {
           if (!updates || updates.length === 0) return;
           set((state) => {
             let changed = false;

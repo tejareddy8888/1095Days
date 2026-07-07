@@ -52,6 +52,7 @@ function transformExercise(raw: RawExercise): Exercise {
     images: raw.images,
     isCustom: false,
     exerciseType: deriveExerciseType(raw.category, raw.equipment),
+    updatedAt: 0,
   };
 }
 

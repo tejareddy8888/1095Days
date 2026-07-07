@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WeightLog, WeightUnit } from '@/types';
 import { useSettingsStore } from './settingsStore';
 import { saveWeightToHealthKit } from '@/utils/healthKit';
-import { useSyncStore } from './syncStore';
+import { useSyncStore, registerPullHandler } from './syncStore';
 
 interface WeightStore {
   weightHistory: WeightLog[];
@@ -51,14 +51,14 @@ export const useWeightStore = create<WeightStore>()(
           return { weightHistory: newHistory };
         });
 
-        useSyncStore.getState().enqueue('weight_logs', 'upsert', newLog.id, newLog);
+        useSyncStore.getState().enqueue('weight_logs', 'upsert', newLog.id, newLog as unknown as Record<string, unknown>);
       },
 
       removeWeightLog: (id) => {
         set((state) => ({
           weightHistory: state.weightHistory.filter((log) => log.id !== id),
         }));
-        useSyncStore.getState().enqueue('weight_logs', 'delete', id, null);
+        useSyncStore.getState().enqueue('weight_logs', 'delete', id, undefined);
       },
 
       setHydrated: () => {
@@ -66,7 +66,7 @@ export const useWeightStore = create<WeightStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('weight_logs', (updates: any) => {
+        registerPullHandler('weight_logs', (updates: any) => {
           if (!updates || updates.length === 0) return;
           set((state) => {
             let changed = false;

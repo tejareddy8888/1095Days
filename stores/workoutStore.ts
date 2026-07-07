@@ -87,6 +87,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           startedAt: Date.now(),
           exercises: [],
           name: 'Empty Workout',
+          updatedAt: Date.now(),
         };
         set({ activeWorkout: newWorkout, restTimerEnd: null, restTimerDuration: null });
         startWorkoutForegroundService('Empty Workout').catch(console.error);
@@ -117,6 +118,7 @@ export const useWorkoutStore = create<WorkoutStore>()(
           templateId: template.id,
           startedAt: Date.now(),
           exercises,
+          updatedAt: Date.now(),
         };
 
         set({ activeWorkout: newWorkout, restTimerEnd: null, restTimerDuration: null });

@@ -126,6 +126,7 @@ export const useHikingStore = create<HikingStore>()(
             heartRateReadings: [],
             isPaused: false,
             totalPausedDuration: 0,
+            updatedAt: Date.now(),
           };
 
           set({
@@ -664,10 +665,10 @@ export const useHikingStore = create<HikingStore>()(
           saveTimeSeriesChunks(finishedHike.id, 'hike', 'gps', route).catch(console.error);
         }
 
-        const strippedHike = {
+        const strippedHike: HikeData = {
           ...finishedHike,
-          heartRateReadings: undefined,
-          route: undefined,
+          heartRateReadings: [],
+          route: [],
           updatedAt: Date.now(),
         };
 
@@ -721,10 +722,10 @@ export const useHikingStore = create<HikingStore>()(
         const updatedHistory = hikeHistory.map((hike) => {
           if (hike.id === id) {
             const updated = { ...hike, notes, updatedAt: Date.now() };
-            const strippedHike = {
+            const strippedHike: HikeData = {
               ...updated,
-              heartRateReadings: undefined,
-              route: undefined,
+              heartRateReadings: [],
+              route: [],
             };
             useSyncStore.getState().enqueue('hikes', 'upsert', strippedHike.id, strippedHike as any);
             return updated;
