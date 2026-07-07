@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -62,12 +62,11 @@ export default function HikeSummary() {
           if (isMounted) {
             setHrData(hr || []);
             setRouteData(gps || []);
+            setLoading(false);
           }
         })
         .catch(error => {
           console.error('Error loading time series data:', error);
-        })
-        .finally(() => {
           if (isMounted) {
             setLoading(false);
           }
@@ -107,12 +106,12 @@ export default function HikeSummary() {
   const hasHRData = hrReadings.length > 2;
 
   // Format heart rate chart data
-  let hrChartData = null;
-  if (hasHRData) {
+  const hrChartData = useMemo(() => {
+    if (!hasHRData) return null;
     const step = Math.ceil(hrReadings.length / 20);
     const sampled = hrReadings.filter((_, i) => i % step === 0);
 
-    hrChartData = {
+    return {
       labels: sampled.map((_, i) => {
         // Show timestamp progress or elapsed minutes
         if (i === 0) return '0m';
@@ -133,7 +132,7 @@ export default function HikeSummary() {
         },
       ],
     };
-  }
+  }, [hrReadings, hasHRData]);
 
   // Duration formatted nicely for summary card
   const formatSummaryDuration = (totalSeconds?: number) => {
@@ -162,48 +161,48 @@ export default function HikeSummary() {
           </View>
 
           {/* Map View */}
-          {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: spacing.xl }} />
-          ) : (
-            <View style={styles.mapContainer}>
-              {IS_WEB ? (
-                <View style={styles.webMapPlaceholder}>
-                  <Ionicons name="map-outline" size={32} color={colors.textTertiary} />
-                  <Text style={styles.webMapText}>Map not supported on Web</Text>
-                </View>
-              ) : (
-                <MapView
-                  ref={mapRef}
-                  style={styles.map}
-                  provider={PROVIDER_DEFAULT}
-                  scrollEnabled={false}
-                  zoomEnabled={false}
-                  rotateEnabled={false}
-                  pitchEnabled={false}
-                >
-                  {routeData.length > 0 && (
-                    <>
-                      <Polyline
-                        coordinates={routeData}
-                        strokeColor={colors.primary}
-                        strokeWidth={4}
-                      />
-                      <Marker
-                        coordinate={routeData[0]}
-                        title="Start"
-                        pinColor="green"
-                      />
-                      <Marker
-                        coordinate={routeData[routeData.length - 1]}
-                        title="Finish"
-                        pinColor="red"
-                      />
-                    </>
-                  )}
-                </MapView>
-              )}
-            </View>
-          )}
+          <View style={styles.mapContainer}>
+            {loading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.primary} />
+              </View>
+            ) : IS_WEB ? (
+              <View style={styles.webMapPlaceholder}>
+                <Ionicons name="map-outline" size={32} color={colors.textTertiary} />
+                <Text style={styles.webMapText}>Map not supported on Web</Text>
+              </View>
+            ) : (
+              <MapView
+                ref={mapRef}
+                style={styles.map}
+                provider={PROVIDER_DEFAULT}
+                scrollEnabled={false}
+                zoomEnabled={false}
+                rotateEnabled={false}
+                pitchEnabled={false}
+              >
+                {routeData.length > 0 && (
+                  <>
+                    <Polyline
+                      coordinates={routeData}
+                      strokeColor={colors.primary}
+                      strokeWidth={4}
+                    />
+                    <Marker
+                      coordinate={routeData[0]}
+                      title="Start"
+                      pinColor="green"
+                    />
+                    <Marker
+                      coordinate={routeData[routeData.length - 1]}
+                      title="Finish"
+                      pinColor="red"
+                    />
+                  </>
+                )}
+              </MapView>
+            )}
+          </View>
 
           {/* Stats Overview */}
           <View style={styles.statsGrid}>
@@ -392,6 +391,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundSecondary,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  loadingContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.backgroundSecondary,
   },
   webMapText: {
     fontFamily: typography.fontFamily.medium,

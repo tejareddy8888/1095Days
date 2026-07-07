@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -98,33 +98,37 @@ export default function WorkoutSummaryScreen() {
   const totalSets = workout.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
 
   // Time-in-zone: bucket the gap before each reading into its HR zone.
-  const zoneSeconds = [0, 0, 0, 0, 0];
-  const hrReadings = hrData;
-  for (let i = 1; i < hrReadings.length; i++) {
-    const dt = (hrReadings[i].timestamp - hrReadings[i - 1].timestamp) / 1000;
-    if (dt <= 0 || dt > 30) continue; // skip gaps / pauses
-    const z = getHrZone(hrReadings[i - 1].hr, userProfile).index;
-    if (z >= 1 && z <= 5) zoneSeconds[z - 1] += dt;
-  }
-  const hasZoneData = zoneSeconds.some((s) => s > 0);
+  const { zoneSeconds, hasZoneData } = useMemo(() => {
+    const zones = [0, 0, 0, 0, 0];
+    const readings = hrData;
+    for (let i = 1; i < readings.length; i++) {
+      const dt = (readings[i].timestamp - readings[i - 1].timestamp) / 1000;
+      if (dt <= 0 || dt > 30) continue; // skip gaps / pauses
+      const z = getHrZone(readings[i - 1].hr, userProfile).index;
+      if (z >= 1 && z <= 5) zones[z - 1] += dt;
+    }
+    return {
+      zoneSeconds: zones,
+      hasZoneData: zones.some((s) => s > 0),
+    };
+  }, [hrData, userProfile]);
 
   // HR Chart Data
   const hasHRData = hrData.length > 2;
-  let hrChartData = null;
-  if (hasHRData) {
-    // Sample readings if too many (max 20 for chart clarity)
+  const hrChartData = useMemo(() => {
+    if (!hasHRData) return null;
     const readings = hrData;
     const step = Math.ceil(readings.length / 20);
     const sampled = readings.filter((_, i) => i % step === 0);
     
-    hrChartData = {
+    return {
       labels: sampled.map((_, i) => i % 5 === 0 ? `${i*5}s` : ''),
       datasets: [{
         data: sampled.map(r => r.hr),
         color: (opacity = 1) => `rgba(255, 77, 94, ${opacity})`, // live coral / hrZone5
       }]
     };
-  }
+  }, [hrData, hasHRData]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

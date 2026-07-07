@@ -37,3 +37,9 @@
 - Addressed bug in `app/hike-summary.tsx` where user notes were overwritten by decoupling the initial `notes` state from the lazy loading effect (using `useState<string>(hike?.notes || '')`).
 - Added `setLoading(true)` at the start of the lazy loading effect to prevent momentarily rendering stale data if `id` changes.
 - All 12 test suites and 75 tests passed successfully (`npm test`).
+
+## Bug Fix Report (Third Review)
+- **Map Centering Race Condition:** In `app/hike-summary.tsx`, moved `setLoading(false)` into the `.then` block so both state updates are batched, ensuring map centering fires correctly after `MapView` mounts.
+- **Missing Memoization:** Wrapped heavy calculations (`hrChartData` in `app/hike-summary.tsx` and `zoneSeconds`/`hrChartData` in `app/workout-summary/[id].tsx`) in `useMemo` to prevent unconditional execution during every render.
+- **Layout Shift:** In `app/hike-summary.tsx`, placed the loading indicator inside the existing fixed-height `mapContainer` to prevent layout shifts.
+- All 12 test suites and 75 tests passed successfully (`npm test`).
