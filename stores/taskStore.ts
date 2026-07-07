@@ -10,7 +10,7 @@ interface TaskStore {
   tasks: Task[];
   hydrated: boolean;
 
-  createTask: (title: string, notes?: string, goalId?: string, pillarId?: string) => string;
+  createTask: (taskData: Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'status'>> & { title: string }) => string;
   updateTask: (id: string, updates: Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   completeTask: (id: string) => void;
   dropTask: (id: string) => void;
@@ -24,15 +24,12 @@ export const useTaskStore = create<TaskStore>()(
       tasks: [],
       hydrated: false,
 
-      createTask: (title, notes, goalId, pillarId) => {
+      createTask: (taskData) => {
         const id = generateId('tsk');
         const now = Date.now();
         const newTask: Task = {
+          ...taskData,
           id,
-          title,
-          notes,
-          goalId,
-          pillarId,
           status: 'todo',
           createdAt: now,
           updatedAt: now,

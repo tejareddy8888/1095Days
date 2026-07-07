@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTaskStore } from '@/stores/taskStore';
 import { useCaptureStore } from '@/stores/captureStore';
 import theme from '@/constants/theme';
@@ -26,6 +27,8 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const [estimateMin, setEstimateMin] = useState('');
   const [reminderAt, setReminderAt] = useState('');
   const [isProcessMode, setIsProcessMode] = useState(false);
+  
+  const { bottom } = useSafeAreaInsets();
 
   const prevVisible = useRef(false);
 
@@ -70,22 +73,25 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
     }
 
     let finalTaskId = taskId;
+    const parsedEstimate = estimateMin.trim() !== '' ? parseInt(estimateMin.trim(), 10) : null;
+    const parsedReminder = reminderAt.trim() !== '' ? parseInt(reminderAt.trim(), 10) : null;
 
     if (!taskId) {
-      finalTaskId = createTask(title.trim(), notes.trim() || undefined);
+      finalTaskId = createTask({
+        title: title.trim(),
+        notes: notes.trim() || null,
+        scheduledDate: scheduledDate.trim() || null,
+        estimateMin: parsedEstimate,
+        reminderAt: parsedReminder,
+      });
       if (capture) {
         markProcessed(capture.id, finalTaskId);
       }
-    }
-    
-    if (finalTaskId) {
-      const parsedEstimate = estimateMin.trim() !== '' ? parseInt(estimateMin.trim(), 10) : undefined;
-      const parsedReminder = reminderAt.trim() !== '' ? parseInt(reminderAt.trim(), 10) : undefined;
-      
+    } else {
       updateTask(finalTaskId, {
         title: title.trim(),
-        notes: notes.trim() || undefined,
-        scheduledDate: scheduledDate.trim() || undefined,
+        notes: notes.trim() || null,
+        scheduledDate: scheduledDate.trim() || null,
         estimateMin: parsedEstimate,
         reminderAt: parsedReminder,
       });
@@ -160,7 +166,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
             />
           </ScrollView>
 
-          <View style={styles.footer}>
+          <View style={[styles.footer, { paddingBottom: bottom > 0 ? bottom : theme.spacing.lg }]}>
             <Button 
               title={capture ? "Convert to Task" : "Save Task"} 
               onPress={handleSave} 
@@ -227,7 +233,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: theme.spacing.lg,
-    paddingBottom: Platform.OS === 'ios' ? 40 : theme.spacing.lg,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
   },

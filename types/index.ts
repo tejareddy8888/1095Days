@@ -305,14 +305,14 @@ export type TaskStatus = 'todo' | 'doing' | 'done' | 'dropped';
 export interface Task {
   id: string; 
   title: string; 
-  notes?: string;
+  notes?: string | null;
   status: TaskStatus;
-  goalId?: string; 
-  pillarId?: string;
-  scheduledDate?: string;   // 'YYYY-MM-DD'
-  reminderAt?: number;      // epoch ms
-  isDeepWork?: boolean;
-  estimateMin?: number;
+  goalId?: string | null; 
+  pillarId?: string | null;
+  scheduledDate?: string | null;   // 'YYYY-MM-DD'
+  reminderAt?: number | null;      // epoch ms
+  isDeepWork?: boolean | null;
+  estimateMin?: number | null;
   createdAt: number; 
   updatedAt: number;
   startedAt?: number; 

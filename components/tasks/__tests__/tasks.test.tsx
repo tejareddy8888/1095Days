@@ -98,15 +98,15 @@ describe('Tasks Components', () => {
 
       fireEvent.press(getByText('Convert to Task'));
       
-      expect(createTaskMock).toHaveBeenCalledWith('Captured task', 'Some notes');
-      expect(markProcessedMock).toHaveBeenCalledWith('cap1', 'task1');
-      expect(updateTaskMock).toHaveBeenCalledWith('task1', expect.objectContaining({ 
+      expect(createTaskMock).toHaveBeenCalledWith({
         title: 'Captured task',
         notes: 'Some notes',
         scheduledDate: '2026-07-08',
         estimateMin: 45,
-        reminderAt: 1718000000000
-      }));
+        reminderAt: 1718000000000,
+      });
+      expect(markProcessedMock).toHaveBeenCalledWith('cap1', 'task1');
+      expect(updateTaskMock).not.toHaveBeenCalled();
       expect(onCloseMock).toHaveBeenCalled();
     });
   });

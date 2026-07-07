@@ -147,3 +147,8 @@ jest.mock('react-native-health', () => ({
     }
   }
 }));
+
+// Mock react-native-safe-area-context
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: jest.fn().mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
