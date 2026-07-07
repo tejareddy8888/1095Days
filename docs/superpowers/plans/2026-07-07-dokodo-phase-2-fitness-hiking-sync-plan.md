@@ -1,6 +1,6 @@
 # Phase 2: Fitness + Hiking Sync Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Implement data synchronization for all fitness and hiking entities (workouts, hikes, templates, exercises, weight logs, and personal records) using a local-first architecture with bulky time-series chunking.
 
@@ -27,7 +27,7 @@
 - Consumes: Existing Types
 - Produces: `0002_fitness_hiking.sql` file, updated TS interfaces with `updatedAt: number`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // tests/task1.test.ts
@@ -51,12 +51,12 @@ describe('Types', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `bun test tests/task1.test.ts`
 Expected: FAIL (Type errors due to missing `updatedAt`)
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 Update `types/index.ts` to add `updatedAt: number;` to the interfaces `WeightLog`, `Template`, `Exercise`, `Workout`, `HikeData`, `PersonalRecord`.
 
@@ -101,12 +101,12 @@ create policy "own workout_samples" on public.workout_samples for all using (aut
 create policy "own personal_records" on public.personal_records for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bun test tests/task1.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add supabase/migrations/0002_fitness_hiking.sql types/index.ts tests/task1.test.ts
@@ -125,7 +125,7 @@ git commit -m "feat(sync): add 0002 SQL migration and updatedAt to types"
 - Consumes: `HeartRateReading`, `GpsCoordinate`, `useSyncStore.getState().enqueue`
 - Produces: `saveTimeSeriesChunks(parentId, parentKind, kind, dataArray)`, `loadTimeSeriesCache(parentId, kind)`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // tests/timeSeriesCache.test.ts
@@ -146,12 +146,12 @@ describe('timeSeriesCache', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `bun test tests/timeSeriesCache.test.ts`
 Expected: FAIL (saveTimeSeriesChunks is not defined)
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 ```typescript
 // utils/timeSeriesCache.ts
@@ -210,12 +210,12 @@ export async function loadTimeSeriesCache(parentId: string, kind: 'hr' | 'gps'):
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bun test tests/timeSeriesCache.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add utils/timeSeriesCache.ts tests/timeSeriesCache.test.ts
@@ -233,7 +233,7 @@ git commit -m "feat(sync): implement time-series cache and chunking"
 - Consumes: `useSyncStore`
 - Produces: `updatedAt` stamped mutations, Enqueued sync requests, Registered pull handlers.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // tests/simpleStores.test.ts
@@ -253,12 +253,12 @@ describe('weightStore', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `bun test tests/simpleStores.test.ts`
 Expected: FAIL (enqueue is not called)
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `weightStore.ts`, `templateStore.ts`, and `exerciseStore.ts`:
 1.  Import `useSyncStore`.
@@ -266,12 +266,12 @@ In `weightStore.ts`, `templateStore.ts`, and `exerciseStore.ts`:
 3.  Call `useSyncStore.getState().enqueue(tableName, 'upsert' | 'delete', id, payload)` corresponding to the modification.
 4.  Add an `initializeSync` function in each store that calls `useSyncStore.getState().registerPullHandler(tableName, handler)` to implement LWW merging logic over the Zustand state array.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bun test tests/simpleStores.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add stores/weightStore.ts stores/templateStore.ts stores/exerciseStore.ts tests/simpleStores.test.ts
@@ -289,7 +289,7 @@ git commit -m "feat(sync): integrate weight, template, and exercise stores"
 - Consumes: `saveTimeSeriesChunks`, `useSyncStore`
 - Produces: Stripped inline arrays, chunked samples in outbox, `workouts`, `hikes`, and `personal_records` enqueued.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```typescript
 // tests/complexStores.test.ts
@@ -315,12 +315,12 @@ describe('workoutStore', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `bun test tests/complexStores.test.ts`
 Expected: FAIL (arrays not stripped, cache utility not called)
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 In `workoutStore.ts` and `hikingStore.ts`:
 1.  In `finishWorkout` / `finishHike`:
@@ -332,12 +332,12 @@ In `workoutStore.ts` and `hikingStore.ts`:
 2.  In `updateHistoryWorkout` / `updateHistoricalHikeNotes`: update `updatedAt` and enqueue `upsert`.
 3.  Register pull handlers for `workouts`, `personal_records`, and `hikes`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bun test tests/complexStores.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add stores/workoutStore.ts stores/hikingStore.ts tests/complexStores.test.ts
@@ -355,10 +355,10 @@ git commit -m "feat(sync): integrate workout and hiking stores with chunking"
 - Consumes: `loadTimeSeriesCache`
 - Produces: Asynchronous loading state and display of fetched chunk data.
 
-- [ ] **Step 1: Identify Target UI Component**
+- [x] **Step 1: Identify Target UI Component**
 Find the component where `workout.heartRateReadings` or `hike.route` are read for historical rendering.
 
-- [ ] **Step 2: Implement `useEffect` Loader**
+- [x] **Step 2: Implement `useEffect` Loader**
 ```tsx
 import { useEffect, useState } from 'react';
 import { loadTimeSeriesCache } from '../../utils/timeSeriesCache';
@@ -377,10 +377,10 @@ useEffect(() => {
 }, [workout?.id]);
 ```
 
-- [ ] **Step 3: Render Data**
+- [x] **Step 3: Render Data**
 Replace inline references (`workout.heartRateReadings`) with the local state `hrData` and conditionally show an ActivityIndicator while `loading` is true.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 ```bash
 git add <ui-files>
 git commit -m "feat(ui): implement lazy loading for historical charts and maps"
