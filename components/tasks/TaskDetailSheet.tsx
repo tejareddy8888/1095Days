@@ -1,0 +1,185 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { useTaskStore } from '@/stores/taskStore';
+import { useCaptureStore } from '@/stores/captureStore';
+import theme from '@/constants/theme';
+import { CaptureItem } from '@/types';
+import { Ionicons } from '@expo/vector-icons';
+import { Button } from '@/components/ui/Button';
+
+interface Props {
+  capture?: CaptureItem;
+  taskId?: string;
+  onClose: () => void;
+}
+
+export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
+  const task = useTaskStore((state) => state.tasks.find((t) => t.id === taskId));
+  const createTask = useTaskStore((state) => state.createTask);
+  const updateTask = useTaskStore((state) => state.updateTask);
+  const markProcessed = useCaptureStore((state) => state.markProcessed);
+
+  const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  const [scheduledDate, setScheduledDate] = useState('');
+  const [estimateMin, setEstimateMin] = useState('');
+
+  useEffect(() => {
+    if (task) {
+      setTitle(task.title);
+      setNotes(task.notes || '');
+      setScheduledDate(task.scheduledDate || '');
+      setEstimateMin(task.estimateMin ? task.estimateMin.toString() : '');
+    } else if (capture) {
+      setTitle(capture.text);
+    }
+  }, [task, capture]);
+
+  const handleSave = () => {
+    if (!title.trim()) return;
+
+    let finalTaskId = taskId;
+
+    if (capture && !taskId) {
+      finalTaskId = createTask(title.trim(), notes.trim() || undefined);
+      markProcessed(capture.id, finalTaskId);
+    } 
+    
+    if (finalTaskId) {
+      updateTask(finalTaskId, {
+        title: title.trim(),
+        notes: notes.trim() || undefined,
+        scheduledDate: scheduledDate.trim() || undefined,
+        estimateMin: estimateMin.trim() ? parseInt(estimateMin.trim(), 10) : undefined,
+      });
+    }
+
+    onClose();
+  };
+
+  return (
+    <Modal visible={true} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView 
+        style={styles.overlay} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <Text style={styles.title}>{capture ? 'Process Capture' : 'Edit Task'}</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={24} color={theme.colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          
+          <ScrollView style={styles.content}>
+            <Text style={styles.label}>Title</Text>
+            <TextInput
+              style={styles.input}
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Task title"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+
+            <Text style={styles.label}>Notes</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="Additional details..."
+              placeholderTextColor={theme.colors.textTertiary}
+              multiline
+              numberOfLines={4}
+            />
+
+            <Text style={styles.label}>Scheduled Date (YYYY-MM-DD)</Text>
+            <TextInput
+              style={styles.input}
+              value={scheduledDate}
+              onChangeText={setScheduledDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={theme.colors.textTertiary}
+            />
+
+            <Text style={styles.label}>Duration Estimate (minutes)</Text>
+            <TextInput
+              style={styles.input}
+              value={estimateMin}
+              onChangeText={setEstimateMin}
+              placeholder="e.g. 30"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="numeric"
+            />
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <Button 
+              title={capture ? "Convert to Task" : "Save Task"} 
+              onPress={handleSave} 
+              variant="primary"
+              fullWidth
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.colors.overlay,
+  },
+  sheet: {
+    backgroundColor: theme.colors.backgroundSecondary,
+    borderTopLeftRadius: theme.borderRadius['2xl'],
+    borderTopRightRadius: theme.borderRadius['2xl'],
+    maxHeight: '80%',
+    zIndex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  title: {
+    ...theme.textStyles.h3,
+  },
+  closeBtn: {
+    padding: theme.spacing.xs,
+  },
+  content: {
+    padding: theme.spacing.lg,
+  },
+  label: {
+    ...theme.textStyles.label,
+    marginBottom: theme.spacing.xs,
+  },
+  input: {
+    backgroundColor: theme.colors.backgroundTertiary,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    ...theme.textStyles.body,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing.lg,
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  footer: {
+    padding: theme.spacing.lg,
+    paddingBottom: Platform.OS === 'ios' ? 40 : theme.spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
+});
