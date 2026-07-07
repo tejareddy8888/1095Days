@@ -35,6 +35,10 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
     } else if (capture) {
       setTitle(capture.text);
+      setNotes('');
+      setScheduledDate('');
+      setEstimateMin('');
+      setReminderAt('');
     }
   }, [task, capture]);
 

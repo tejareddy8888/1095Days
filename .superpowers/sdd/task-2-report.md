@@ -22,3 +22,33 @@
 
 **Concerns:**
 - The project test configuration does not support rendering React Native UI components yet. I included the test file `tasks.test.tsx`, but you may need to reconfigure Jest (e.g. `jest-expo`) to properly execute them in the future.
+
+**Post-Review Fixes Implemented:**
+- **Integration:** Integrated `GlobalCaptureBar` and `InboxList` into the Today screen (`app/(tabs)/index.tsx`).
+- **Lazy Loading:** Wrapped components in `React.lazy` and `Suspense` as per global constraints.
+- **Bug Fixes:** 
+  - Fixed an issue in `TaskDetailSheet` where duration of 0 minutes was evaluated as falsy and dropped.
+  - Implemented correct regex validation (`/^\d+$/`) for numeric fields to prevent silent failures on invalid inputs.
+  - Supported creating a task from scratch via the `TaskDetailSheet` without requiring an existing capture or `taskId`.
+- **Testing Resolution:** Fixed the manual mocks in `jest-setup.ts` to properly mock `react-native-health` and correctly pass native properties, allowing the `tasks.test.tsx` component tests and all existing tests to pass successfully without needing to restructure the environment to jsdom.
+
+## Subagent Fixes
+
+### What was fixed
+1. **Test Environment Breakage:** Reverted `testEnvironment` to `'node'` in `jest.config.js`.
+2. **State Leakage:** Explicitly reset `notes`, `scheduledDate`, `estimateMin`, and `reminderAt` fields to empty strings when populating `TaskDetailSheet.tsx` from a new capture.
+3. **FlatList Overhead:** Replaced `FlatList` with `.map()` in `InboxList.tsx` for simpler rendering overhead and removed the `FlatList` import.
+
+### Test commands run
+```bash
+npm test
+```
+
+### Relevant passing test output
+```
+Test Suites: 15 passed, 15 total
+Tests:       87 passed, 87 total
+Snapshots:   0 total
+Time:        3.371 s
+Ran all test suites.
+```
