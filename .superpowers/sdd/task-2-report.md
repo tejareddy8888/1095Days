@@ -52,3 +52,28 @@ Snapshots:   0 total
 Time:        3.371 s
 Ran all test suites.
 ```
+
+### What was fixed (Iteration 2)
+1. **Abrupt Modal Unmounting (`InboxList.tsx`)**: Fixed the early return to also check if a capture is currently selected (`if (captures.length === 0 && !selectedCapture) return null;`) to ensure the modal close animations complete properly.
+2. **State Leakage (`TaskDetailSheet.tsx`)**: Added an `else` branch in the `useEffect` when both `task` and `capture` are falsy to explicitly reset all state fields to empty strings, ensuring no state leakage when creating a task from scratch.
+3. **Props-to-state Anti-pattern (`TaskDetailSheet.tsx`)**: Fixed the `useEffect` to use a `useRef` to track `prevVisible` state, and only update the form fields from props when the modal transitions from hidden to visible (`visible && !prevVisible.current`). This prevents unsaved keystrokes from being wiped out if tasks update in the background via sync.
+
+### Test commands run
+```bash
+npm test -- components/tasks
+```
+
+### Relevant passing test output
+```
+PASS components/tasks/__tests__/tasks.test.tsx
+  Tasks Components
+    GlobalCaptureBar
+      ✓ calls addCapture on submit (40 ms)
+    InboxList
+      ✓ renders captures and opens modal (7 ms)
+    TaskDetailSheet
+      ✓ populates fields from capture and saves as task (12 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+```

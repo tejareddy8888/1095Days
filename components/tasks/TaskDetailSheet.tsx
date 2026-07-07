@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
 import { useTaskStore } from '@/stores/taskStore';
 import { useCaptureStore } from '@/stores/captureStore';
 import theme from '@/constants/theme';
@@ -58,18 +58,25 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
 
     let finalTaskId = taskId;
 
-    if (capture && !taskId) {
+    if (!taskId) {
       finalTaskId = createTask(title.trim(), notes.trim() || undefined);
-      markProcessed(capture.id, finalTaskId);
-    } else if (!taskId) {
-      finalTaskId = createTask(title.trim(), notes.trim() || undefined);
+      if (capture) {
+        markProcessed(capture.id, finalTaskId);
+      }
     }
     
     if (finalTaskId) {
-      const isEstValid = /^\d+$/.test(estimateMin.trim());
-      const isRemValid = /^\d+$/.test(reminderAt.trim());
-      const parsedEstimate = isEstValid ? parseInt(estimateMin.trim(), 10) : undefined;
-      const parsedReminder = isRemValid ? parseInt(reminderAt.trim(), 10) : undefined;
+      if (estimateMin.trim() !== '' && !/^\d+$/.test(estimateMin.trim())) {
+        Alert.alert('Invalid Input', 'Please enter a valid number for duration.');
+        return;
+      }
+      if (reminderAt.trim() !== '' && !/^\d+$/.test(reminderAt.trim())) {
+        Alert.alert('Invalid Input', 'Please enter a valid number for reminder.');
+        return;
+      }
+      
+      const parsedEstimate = estimateMin.trim() !== '' ? parseInt(estimateMin.trim(), 10) : undefined;
+      const parsedReminder = reminderAt.trim() !== '' ? parseInt(reminderAt.trim(), 10) : undefined;
       
       updateTask(finalTaskId, {
         title: title.trim(),
