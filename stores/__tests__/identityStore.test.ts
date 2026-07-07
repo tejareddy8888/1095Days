@@ -44,6 +44,13 @@ describe('actions', () => {
     useIdentityStore.getState().updateStrategyStatement('New Strategy');
     expect(useIdentityStore.getState().northStar?.strategyStatement).toBe('New Strategy');
   });
+
+  it('updates pillars', () => {
+    useIdentityStore.getState().initializeNorthStar();
+    const newPillars = [{ id: '1', title: 'Strength', statements: [] }];
+    useIdentityStore.getState().updatePillars(newPillars);
+    expect(useIdentityStore.getState().northStar?.pillars).toEqual(newPillars);
+  });
 });
 
 describe('applyRemote (LWW)', () => {
