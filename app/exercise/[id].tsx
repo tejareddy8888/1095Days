@@ -169,7 +169,7 @@ export default function ExerciseDetailScreen() {
       >
         {/* Title */}
         <View style={styles.titleRow}>
-          <Text style={styles.title}>{exercise.name}</Text>
+          <Text style={styles.title} numberOfLines={2}>{exercise.name}</Text>
           {exercise.isCustom && (
             <Badge text="Custom" variant="primary" size="md" />
           )}

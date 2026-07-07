@@ -104,7 +104,7 @@ export default function WorkoutSummaryScreen() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           <View style={styles.header}>
             <Text style={styles.title}>Workout Summary</Text>
-            <Text style={styles.subtitle}>{workout.name || 'Untitled Workout'}</Text>
+            <Text style={styles.subtitle} numberOfLines={1}>{workout.name || 'Untitled Workout'}</Text>
           </View>
 
           {/* Stats Overview */}

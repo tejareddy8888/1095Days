@@ -213,6 +213,7 @@ export default function ExercisesScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
           contentContainerStyle={styles.filterRow}
         >
           {exerciseTypeFilters.map((f) => (
@@ -356,10 +357,13 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: textStyles.body.fontSize,
   },
+  filterScroll: {
+    flexGrow: 0,
+    marginBottom: spacing.sm,
+  },
   filterRow: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginBottom: spacing.md,
     paddingRight: spacing.lg,
   },
   filterPill: {
@@ -398,6 +402,7 @@ const styles = StyleSheet.create({
   },
   resultCount: {
     ...textStyles.labelSmall,
+    marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
   listContent: {

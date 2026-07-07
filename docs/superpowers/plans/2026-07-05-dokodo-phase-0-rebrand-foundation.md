@@ -242,22 +242,22 @@ git commit -m "feat(theme): vermillion primary anchor, kanji accent map, soft ca
 - Consumes: Task 1's `app.json` (prebuild bakes the new bundle id).
 - Produces: skia pod linked in `ios/` for Task 5's device build. No JS imports yet — Phase 17 consumes it. Do not add any Skia usage/demo code (YAGNI).
 
-- [ ] **Step 1: Install via expo (version-pinned to SDK 54)**
+- [x] **Step 1: Install via expo (version-pinned to SDK 54)**
 
 Run: `npx expo install @shopify/react-native-skia`
 Expected: `package.json` gains the dependency at the SDK-54-compatible version.
 
-- [ ] **Step 2: Verify JS side is inert**
+- [x] **Step 2: Verify JS side is inert**
 
 Run: `npm run lint && npm test`
 Expected: green — nothing imports skia; jest config untouched (add a mock only if a future phase imports it in tested code).
 
-- [ ] **Step 3: Regenerate native dirs**
+- [x] **Step 3: Regenerate native dirs**
 
 Run: `npm run prebuild`  (= `expo prebuild --clean`)
 Expected: completes without error; `grep -r "com.dokodo.app" ios/*/project.pbxproj` finds the new bundle id; `grep -i skia ios/Podfile.lock` shows the pod. (`ios/` is gitignored — nothing to commit from it.)
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**  — done (`@shopify/react-native-skia@2.2.12` in `package.json`; pod present in `ios/Podfile.lock`; landed via the lockfile-sync commit).
 
 ```bash
 git add package.json package-lock.json
@@ -635,3 +635,20 @@ git status --short   # commit only files you actually had to fix, with messages 
 - **Spec coverage (Phase 0 row):** rename ✔ (Task 1), bundle id ✔ (Task 1+3), permission strings ✔ (Task 1), vermillion/sumi-e tokens ✔ (Task 2), skia ✔ (Task 3), tab scaffold ✔ (Task 4), boots-on-device + fitness screens load ✔ (Task 5). Icon artwork and calligraphic kanji font are direction-only in the spec — deliberately deferred (icon: later design pass; brush font: Phase 17).
 - **Known deferrals:** EAS project re-init (`eas init`) happens whenever the next EAS build is needed — local `expo run:ios` doesn't need it. `frontend-design` visual pass beyond tokens/placeholders lands with the first real feature screens (Phase 3+), not on stubs.
 - **Type consistency:** `PlaceholderScreen({ kanjiGlyph, title, subtitle })` used identically in all four stubs; `kanji`/`borderRadius.card` names match Task 2's test.
+
+---
+
+## UI/UX Validation Follow-ups (agreed 2026-07-06)
+
+From a UI/UX pass over the scaffold + the old tested screenshots (`.ai/NewTesting16Apr2026`, pre-rebrand green build). Layout defects survive the token-swap; theme defects do not. Reviewed and agreed with the user.
+
+**Fixing now (verifiable in current code):**
+- [x] **Dynamic screen titles hard-clip** — titles bound to user/library names use `...textStyles.h1` with no `numberOfLines`, so a long name is cut at the container edge with no ellipsis (the "Leg Day (Quads," symptom). Fix = wrap to 2 lines (`numberOfLines={2}`, ruleset prefers wrapping over truncation): `app/exercise/[id].tsx`, `app/active-hike.tsx`, `app/workout-summary/[id].tsx`.
+- [x] **Exercises filter strip ↔ result count spacing** — the horizontal filter ScrollView sat tight against the result count. Fix = real bottom spacing on the ScrollView box + `marginTop` on the count so overlap is structurally impossible (`app/(tabs)/body/exercises.tsx`).
+
+**Track — confirm on a live simulator/device run before touching (pre-rebrand shots, can't repro from code alone):**
+- [ ] **No blank loading/empty surfaces** — one old shot was a blank surface with a garbled status-bar clock. Every data screen needs a skeleton (>300ms) + a Musashi-voiced empty state. (Command Center below specifies both — use it as the template.)
+- [ ] **Six-tab bar at 10px labels** — 6 tabs exceed the ≤5 bottom-nav guideline and 10px labels risk clipping under largest Dynamic Type. Test at max Dynamic Type; go icon-forward with `accessibilityLabel` if labels clip.
+
+**Migration (opportunistic, as each screen is touched):**
+- [ ] **Fitness cards: hard border → soft elevation** — the locked hybrid skin is "soft elevated cards, shadow, no hard borders." Swap `borderWidth`/`border` → `shadows.md` and radius → `borderRadius.card` when a screen is next edited.

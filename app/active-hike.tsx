@@ -206,7 +206,7 @@ export default function ActiveHike() {
         </Pressable>
 
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>{activeHike.name}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>{activeHike.name}</Text>
           <View style={styles.statusRow}>
             <View 
               style={[
@@ -421,7 +421,9 @@ const styles = StyleSheet.create({
     color: colors.textTertiary,
   },
   headerTitleContainer: {
+    flex: 1,
     alignItems: 'center',
+    paddingHorizontal: spacing.sm,
   },
   headerTitle: {
     fontFamily: typography.fontFamily.bold,
