@@ -43,21 +43,20 @@ export default function HikeSummary() {
   const mapRef = useRef<MapView | null>(null);
 
   const hike = hikeHistory.find((h) => h.id === id);
-  const [notes, setNotes] = useState<string>('');
+  const [notes, setNotes] = useState<string>(hike?.notes || '');
 
   const [hrData, setHrData] = useState<HeartRateReading[]>([]);
   const [routeData, setRouteData] = useState<GpsCoordinate[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Set notes when hike is loaded
+  // Lazy load time series data
   useEffect(() => {
     let isMounted = true;
-    if (hike) {
-      setNotes(hike.notes || '');
-      
+    if (id) {
+      setLoading(true);
       Promise.all([
-        loadTimeSeriesCache<HeartRateReading>(hike.id, 'hr'),
-        loadTimeSeriesCache<GpsCoordinate>(hike.id, 'gps')
+        loadTimeSeriesCache<HeartRateReading>(id, 'hr'),
+        loadTimeSeriesCache<GpsCoordinate>(id, 'gps')
       ])
         .then(([hr, gps]) => {
           if (isMounted) {
@@ -73,12 +72,16 @@ export default function HikeSummary() {
             setLoading(false);
           }
         });
-    } else {
-      router.replace('/');
     }
     return () => {
       isMounted = false;
     };
+  }, [id]);
+
+  useEffect(() => {
+    if (!hike) {
+      router.replace('/');
+    }
   }, [hike, router]);
 
   // Fit map coordinates

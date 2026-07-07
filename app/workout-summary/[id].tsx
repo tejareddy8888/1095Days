@@ -52,8 +52,9 @@ export default function WorkoutSummaryScreen() {
   // Lazy load HR data
   useEffect(() => {
     let isMounted = true;
-    if (workout) {
-      loadTimeSeriesCache<HeartRateReading>(workout.id, 'hr')
+    if (id) {
+      setLoading(true);
+      loadTimeSeriesCache<HeartRateReading>(id, 'hr')
         .then(data => {
           if (isMounted) {
             setHrData(data || []);
@@ -71,7 +72,7 @@ export default function WorkoutSummaryScreen() {
     return () => {
       isMounted = false;
     };
-  }, [workout]);
+  }, [id]);
 
   // If workout not found (shouldn't happen), go back
   useEffect(() => {
