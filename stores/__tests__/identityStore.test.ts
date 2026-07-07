@@ -30,6 +30,22 @@ describe('setNorthStar', () => {
   });
 });
 
+describe('actions', () => {
+  it('initializes North Star with default Dokkodo precepts', () => {
+    useIdentityStore.getState().initializeNorthStar();
+    const state = useIdentityStore.getState();
+    expect(state.northStar).not.toBeNull();
+    expect(state.northStar?.codeOfConduct.length).toBe(21);
+    expect(state.northStar?.horizonDays).toBe(1095);
+  });
+
+  it('updates strategy statement', () => {
+    useIdentityStore.getState().initializeNorthStar();
+    useIdentityStore.getState().updateStrategyStatement('New Strategy');
+    expect(useIdentityStore.getState().northStar?.strategyStatement).toBe('New Strategy');
+  });
+});
+
 describe('applyRemote (LWW)', () => {
   it('applies remote when strictly newer', () => {
     useIdentityStore.setState({ northStar: ns('old'), updatedAt: 100 });

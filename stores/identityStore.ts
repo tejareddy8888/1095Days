@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NorthStar } from '@/types';
+import { NorthStar, Pillar } from '@/types';
+import { DOKKODO_PRECEPTS } from '@/data/dokkodo';
 import { useSyncStore, registerPullHandler } from './syncStore';
 
 interface IdentityStore {
@@ -11,6 +12,9 @@ interface IdentityStore {
 
   setNorthStar: (ns: NorthStar) => void;
   applyRemote: (ns: NorthStar | null, remoteUpdatedAt: number) => void;
+  initializeNorthStar: () => void;
+  updateStrategyStatement: (stmt: string) => void;
+  updatePillars: (pillars: Pillar[]) => void;
   setHydrated: () => void;
 }
 
@@ -35,6 +39,26 @@ export const useIdentityStore = create<IdentityStore>()(
         if (remoteUpdatedAt > get().updatedAt) {
           set({ northStar: ns, updatedAt: remoteUpdatedAt });
         }
+      },
+
+      initializeNorthStar: () => {
+        if (!get().northStar) {
+          get().setNorthStar({
+            strategyStatement: '',
+            pillars: [],
+            codeOfConduct: DOKKODO_PRECEPTS,
+            horizonStartDate: Date.now(),
+            horizonDays: 1095,
+          });
+        }
+      },
+      updateStrategyStatement: (stmt) => {
+        const ns = get().northStar;
+        if (ns) get().setNorthStar({ ...ns, strategyStatement: stmt });
+      },
+      updatePillars: (pillars) => {
+        const ns = get().northStar;
+        if (ns) get().setNorthStar({ ...ns, pillars });
       },
 
       setHydrated: () => set({ hydrated: true }),

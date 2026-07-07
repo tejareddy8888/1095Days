@@ -1,0 +1,25 @@
+import { Precept } from '@/types';
+
+export const DOKKODO_PRECEPTS: Precept[] = [
+  { id: 'prc_1', order: 1, text: 'Accept everything just the way it is.' },
+  { id: 'prc_2', order: 2, text: 'Do not seek pleasure for its own sake.' },
+  { id: 'prc_3', order: 3, text: 'Do not, under any circumstances, depend on a partial feeling.' },
+  { id: 'prc_4', order: 4, text: 'Think lightly of yourself and deeply of the world.' },
+  { id: 'prc_5', order: 5, text: 'Be detached from desire your whole life long.' },
+  { id: 'prc_6', order: 6, text: 'Do not regret what you have done.' },
+  { id: 'prc_7', order: 7, text: 'Never be jealous.' },
+  { id: 'prc_8', order: 8, text: 'Never let yourself be saddened by a separation.' },
+  { id: 'prc_9', order: 9, text: 'Resentment and complaint are appropriate neither for oneself nor others.' },
+  { id: 'prc_10', order: 10, text: 'Do not let yourself be guided by the feeling of lust or love.' },
+  { id: 'prc_11', order: 11, text: 'In all things have no preferences.' },
+  { id: 'prc_12', order: 12, text: 'Be indifferent to where you live.' },
+  { id: 'prc_13', order: 13, text: 'Do not pursue the taste of good food.' },
+  { id: 'prc_14', order: 14, text: 'Do not hold on to possessions you no longer need.' },
+  { id: 'prc_15', order: 15, text: 'Do not act following customary beliefs.' },
+  { id: 'prc_16', order: 16, text: 'Do not collect weapons or practice with weapons beyond what is useful.' },
+  { id: 'prc_17', order: 17, text: 'Do not fear death.' },
+  { id: 'prc_18', order: 18, text: 'Do not seek to possess either goods or fiefs for your old age.' },
+  { id: 'prc_19', order: 19, text: 'Respect Buddha and the gods without counting on their help.' },
+  { id: 'prc_20', order: 20, text: 'You may abandon your own body but you must preserve your honour.' },
+  { id: 'prc_21', order: 21, text: 'Never stray from the Way.' },
+];
