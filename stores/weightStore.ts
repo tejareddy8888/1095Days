@@ -66,22 +66,34 @@ export const useWeightStore = create<WeightStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('weight_logs', (updates) => {
+        useSyncStore.getState().registerPullHandler('weight_logs', (updates: any) => {
+          if (!updates || updates.length === 0) return;
           set((state) => {
+            let changed = false;
             const newHistory = [...state.weightHistory];
             for (const update of updates) {
+              const idx = newHistory.findIndex(l => l.id === update.recordId);
               if (update.operation === 'delete') {
-                const idx = newHistory.findIndex(l => l.id === update.recordId);
-                if (idx >= 0) newHistory.splice(idx, 1);
-              } else {
-                const idx = newHistory.findIndex(l => l.id === update.recordId);
                 if (idx >= 0) {
-                  newHistory[idx] = update.payload as WeightLog;
+                  newHistory.splice(idx, 1);
+                  changed = true;
+                }
+              } else {
+                const payload = update.payload as WeightLog;
+                if (idx >= 0) {
+                  const currentUpdatedAt = newHistory[idx].updatedAt || 0;
+                  const newUpdatedAt = payload.updatedAt || 0;
+                  if (newUpdatedAt > currentUpdatedAt) {
+                    newHistory[idx] = payload;
+                    changed = true;
+                  }
                 } else {
-                  newHistory.push(update.payload as WeightLog);
+                  newHistory.push(payload);
+                  changed = true;
                 }
               }
             }
+            if (!changed) return state;
             return { weightHistory: newHistory.sort((a, b) => b.date - a.date) };
           });
         });

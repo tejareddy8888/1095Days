@@ -88,16 +88,17 @@ export const useTemplateStore = create<TemplateStore>()(
       },
 
       updateTemplate: (id, updates) => {
+        let updatedTemplate: Template | undefined;
         set((state) => {
           const templates = state.templates.map((tpl) =>
             tpl.id === id ? { ...tpl, ...updates, updatedAt: Date.now() } : tpl
           );
-          const updatedTemplate = templates.find((tpl) => tpl.id === id);
-          if (updatedTemplate) {
-            useSyncStore.getState().enqueue('templates', 'upsert', id, updatedTemplate);
-          }
+          updatedTemplate = templates.find((tpl) => tpl.id === id);
           return { templates };
         });
+        if (updatedTemplate) {
+          useSyncStore.getState().enqueue('templates', 'upsert', id, updatedTemplate);
+        }
       },
 
       deleteTemplate: (id) => {
@@ -116,22 +117,34 @@ export const useTemplateStore = create<TemplateStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('templates', (updates) => {
+        useSyncStore.getState().registerPullHandler('templates', (updates: any) => {
+          if (!updates || updates.length === 0) return;
           set((state) => {
+            let changed = false;
             const newTemplates = [...state.templates];
             for (const update of updates) {
+              const idx = newTemplates.findIndex(t => t.id === update.recordId);
               if (update.operation === 'delete') {
-                const idx = newTemplates.findIndex(t => t.id === update.recordId);
-                if (idx >= 0) newTemplates.splice(idx, 1);
-              } else {
-                const idx = newTemplates.findIndex(t => t.id === update.recordId);
                 if (idx >= 0) {
-                  newTemplates[idx] = update.payload as Template;
+                  newTemplates.splice(idx, 1);
+                  changed = true;
+                }
+              } else {
+                const payload = update.payload as Template;
+                if (idx >= 0) {
+                  const currentUpdatedAt = newTemplates[idx].updatedAt || 0;
+                  const newUpdatedAt = payload.updatedAt || 0;
+                  if (newUpdatedAt > currentUpdatedAt) {
+                    newTemplates[idx] = payload;
+                    changed = true;
+                  }
                 } else {
-                  newTemplates.push(update.payload as Template);
+                  newTemplates.push(payload);
+                  changed = true;
                 }
               }
             }
+            if (!changed) return state;
             return { templates: newTemplates };
           });
         });

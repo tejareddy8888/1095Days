@@ -170,22 +170,34 @@ export const useExerciseStore = create<ExerciseStore>()(
       },
 
       initializeSync: () => {
-        useSyncStore.getState().registerPullHandler('exercises', (updates) => {
+        useSyncStore.getState().registerPullHandler('exercises', (updates: any) => {
+          if (!updates || updates.length === 0) return;
           set((state) => {
+            let changed = false;
             const newCustom = [...state.customExercises];
             for (const update of updates) {
+              const idx = newCustom.findIndex(e => e.id === update.recordId);
               if (update.operation === 'delete') {
-                const idx = newCustom.findIndex(e => e.id === update.recordId);
-                if (idx >= 0) newCustom.splice(idx, 1);
-              } else {
-                const idx = newCustom.findIndex(e => e.id === update.recordId);
                 if (idx >= 0) {
-                  newCustom[idx] = update.payload as Exercise;
+                  newCustom.splice(idx, 1);
+                  changed = true;
+                }
+              } else {
+                const payload = update.payload as Exercise;
+                if (idx >= 0) {
+                  const currentUpdatedAt = newCustom[idx].updatedAt || 0;
+                  const newUpdatedAt = payload.updatedAt || 0;
+                  if (newUpdatedAt > currentUpdatedAt) {
+                    newCustom[idx] = payload;
+                    changed = true;
+                  }
                 } else {
-                  newCustom.push(update.payload as Exercise);
+                  newCustom.push(payload);
+                  changed = true;
                 }
               }
             }
+            if (!changed) return state;
             return {
               customExercises: newCustom,
               exercises: [...seedExercises, ...newCustom],
