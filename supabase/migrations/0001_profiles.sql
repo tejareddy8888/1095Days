@@ -10,5 +10,7 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "own rows" on public.profiles;
+
 create policy "own rows" on public.profiles for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);

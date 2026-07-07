@@ -55,6 +55,6 @@ registerPullHandler('profiles', (row) => {
     .getState()
     .applyRemote(
       (row.north_star as NorthStar | null) ?? null,
-      typeof row.updated_at === 'number' ? row.updated_at : 0,
+      Number(row.updated_at) || 0,
     );
 });

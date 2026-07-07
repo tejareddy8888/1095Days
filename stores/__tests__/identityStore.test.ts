@@ -54,4 +54,11 @@ describe('pull handler registration', () => {
     expect(useIdentityStore.getState().northStar?.strategyStatement).toBe('from cloud');
     expect(useIdentityStore.getState().updatedAt).toBe(999);
   });
+
+  it('coerces a string updated_at (PostgREST bigint serialization) before LWW', () => {
+    const { getPullHandler } = require('../syncStore');
+    getPullHandler('profiles')!({ north_star: ns('stringly'), updated_at: '999' });
+    expect(useIdentityStore.getState().northStar?.strategyStatement).toBe('stringly');
+    expect(useIdentityStore.getState().updatedAt).toBe(999);
+  });
 });

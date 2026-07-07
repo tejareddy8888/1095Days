@@ -52,6 +52,9 @@ const CONFLICT_KEY: Record<string, string> = { profiles: 'user_id' };
  * into one upsert call (deduped by rowId, latest payload wins — Postgres rejects
  * two conflicting rows in a single statement). First failure stops the drain;
  * caller retries on the next trigger. Upserts are idempotent → at-least-once is safe.
+ *
+ * ponytail: first failing batch blocks everything behind it (head-of-line) and the
+ * outbox grows unbounded — add retry cap + dead-letter when Phase 2 multiplies tables.
  */
 export async function drainOutbox(
   db: SupabaseClient,
@@ -72,6 +75,7 @@ export async function drainOutbox(
         }
         const latestByRow = new Map<string, OutboxEntry>();
         for (const b of batch) latestByRow.set(b.rowId, b); // seq-ordered → last set wins
+        // payload-less upsert = malformed entry; purge (count as drained) rather than wedge the drain forever
         const rows = [...latestByRow.values()]
           .map((b) => b.payload)
           .filter((p): p is Record<string, unknown> => p !== undefined);
