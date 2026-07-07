@@ -47,7 +47,7 @@ describe('actions', () => {
 
   it('updates pillars', () => {
     useIdentityStore.getState().initializeNorthStar();
-    const newPillars = [{ id: '1', title: 'Strength', statements: [] }];
+    const newPillars = [{ id: '1', order: 1, name: 'Strength' }];
     useIdentityStore.getState().updatePillars(newPillars);
     expect(useIdentityStore.getState().northStar?.pillars).toEqual(newPillars);
   });

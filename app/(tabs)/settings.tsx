@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { colors, spacing, textStyles, borderRadius } from '@/constants/theme';
@@ -42,6 +43,7 @@ function SettingsRow({ icon, label, value, showChevron = true, onPress, color = 
 }
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { userProfile, updateProfile } = useSettingsStore();
   const { 
     connectedDevice, 
@@ -485,6 +487,16 @@ export default function SettingsScreen() {
               showChevron={!isSyncing}
             />
           )}
+        </View>
+
+        {/* Identity */}
+        <Text style={styles.sectionLabel}>Identity</Text>
+        <View style={styles.section}>
+          <SettingsRow 
+            icon="compass-outline" 
+            label="View North Star" 
+            onPress={() => router.push('/identity')}
+          />
         </View>
 
         {/* About */}
