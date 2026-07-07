@@ -11,9 +11,10 @@ interface Props {
   capture?: CaptureItem;
   taskId?: string;
   onClose: () => void;
+  visible?: boolean;
 }
 
-export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
+const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Props) => {
   const task = useTaskStore((state) => state.tasks.find((t) => t.id === taskId));
   const createTask = useTaskStore((state) => state.createTask);
   const updateTask = useTaskStore((state) => state.updateTask);
@@ -23,6 +24,7 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
   const [notes, setNotes] = useState('');
   const [scheduledDate, setScheduledDate] = useState('');
   const [estimateMin, setEstimateMin] = useState('');
+  const [reminderAt, setReminderAt] = useState('');
 
   useEffect(() => {
     if (task) {
@@ -30,6 +32,7 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
       setNotes(task.notes || '');
       setScheduledDate(task.scheduledDate || '');
       setEstimateMin(task.estimateMin ? task.estimateMin.toString() : '');
+      setReminderAt(task.reminderAt ? task.reminderAt.toString() : '');
     } else if (capture) {
       setTitle(capture.text);
     }
@@ -46,11 +49,14 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
     } 
     
     if (finalTaskId) {
+      const parsedEstimate = parseInt(estimateMin.trim(), 10);
+      const parsedReminder = parseInt(reminderAt.trim(), 10);
       updateTask(finalTaskId, {
         title: title.trim(),
         notes: notes.trim() || undefined,
         scheduledDate: scheduledDate.trim() || undefined,
-        estimateMin: estimateMin.trim() ? parseInt(estimateMin.trim(), 10) : undefined,
+        estimateMin: isNaN(parsedEstimate) ? undefined : parsedEstimate,
+        reminderAt: isNaN(parsedReminder) ? undefined : parsedReminder,
       });
     }
 
@@ -58,7 +64,7 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
   };
 
   return (
-    <Modal visible={true} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView 
         style={styles.overlay} 
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -111,6 +117,16 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
               placeholderTextColor={theme.colors.textTertiary}
               keyboardType="numeric"
             />
+
+            <Text style={styles.label}>Reminder (epoch ms)</Text>
+            <TextInput
+              style={styles.input}
+              value={reminderAt}
+              onChangeText={setReminderAt}
+              placeholder="e.g. 1718000000000"
+              placeholderTextColor={theme.colors.textTertiary}
+              keyboardType="numeric"
+            />
           </ScrollView>
 
           <View style={styles.footer}>
@@ -126,6 +142,8 @@ export const TaskDetailSheet = ({ capture, taskId, onClose }: Props) => {
     </Modal>
   );
 };
+
+export const TaskDetailSheet = React.memo(TaskDetailSheetInner);
 
 const styles = StyleSheet.create({
   overlay: {

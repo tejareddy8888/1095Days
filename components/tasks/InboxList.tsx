@@ -6,8 +6,9 @@ import { CaptureItem } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { TaskDetailSheet } from './TaskDetailSheet';
 
-export const InboxList = () => {
-  const captures = useCaptureStore((state) => state.captures.filter((c) => !c.processed));
+const InboxListInner = () => {
+  const allCaptures = useCaptureStore((state) => state.captures);
+  const captures = allCaptures.filter((c) => !c.processed);
   const [selectedCapture, setSelectedCapture] = useState<CaptureItem | null>(null);
 
   if (captures.length === 0) return null;
@@ -27,15 +28,16 @@ export const InboxList = () => {
         )}
         scrollEnabled={false}
       />
-      {selectedCapture && (
-        <TaskDetailSheet 
-          capture={selectedCapture} 
-          onClose={() => setSelectedCapture(null)} 
-        />
-      )}
+      <TaskDetailSheet 
+        capture={selectedCapture || undefined} 
+        visible={!!selectedCapture}
+        onClose={() => setSelectedCapture(null)} 
+      />
     </View>
   );
 };
+
+export const InboxList = React.memo(InboxListInner);
 
 const styles = StyleSheet.create({
   container: {

@@ -4,7 +4,7 @@ import { useCaptureStore } from '@/stores/captureStore';
 import theme from '@/constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 
-export const GlobalCaptureBar = () => {
+export const GlobalCaptureBar = React.memo(() => {
   const [text, setText] = useState('');
   const addCapture = useCaptureStore((state) => state.addCapture);
 
@@ -35,7 +35,7 @@ export const GlobalCaptureBar = () => {
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

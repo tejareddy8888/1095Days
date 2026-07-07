@@ -1,10 +1,13 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+
 import { GlobalCaptureBar } from '../GlobalCaptureBar';
 import { InboxList } from '../InboxList';
 import { TaskDetailSheet } from '../TaskDetailSheet';
 import { useCaptureStore } from '@/stores/captureStore';
 import { useTaskStore } from '@/stores/taskStore';
+
+
 
 // Mock the stores
 jest.mock('@/stores/captureStore', () => ({
@@ -82,17 +85,28 @@ describe('Tasks Components', () => {
         });
       });
       
-      const { getByDisplayValue, getByText } = render(
+      const { getByDisplayValue, getByText, getByPlaceholderText } = render(
         <TaskDetailSheet capture={capture as any} onClose={onCloseMock} />
       );
       
       expect(getByDisplayValue('Captured task')).toBeTruthy();
       
+      fireEvent.changeText(getByPlaceholderText('Additional details...'), 'Some notes');
+      fireEvent.changeText(getByPlaceholderText('YYYY-MM-DD'), '2026-07-08');
+      fireEvent.changeText(getByPlaceholderText('e.g. 30'), '45');
+      fireEvent.changeText(getByPlaceholderText('e.g. 1718000000000'), '1718000000000');
+
       fireEvent.press(getByText('Convert to Task'));
       
-      expect(createTaskMock).toHaveBeenCalledWith('Captured task', undefined);
+      expect(createTaskMock).toHaveBeenCalledWith('Captured task', 'Some notes');
       expect(markProcessedMock).toHaveBeenCalledWith('cap1', 'task1');
-      expect(updateTaskMock).toHaveBeenCalledWith('task1', expect.objectContaining({ title: 'Captured task' }));
+      expect(updateTaskMock).toHaveBeenCalledWith('task1', expect.objectContaining({ 
+        title: 'Captured task',
+        notes: 'Some notes',
+        scheduledDate: '2026-07-08',
+        estimateMin: 45,
+        reminderAt: 1718000000000
+      }));
       expect(onCloseMock).toHaveBeenCalled();
     });
   });

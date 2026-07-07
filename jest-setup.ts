@@ -22,10 +22,33 @@ jest.mock('react-native', () => ({
   StyleSheet: {
     create: (s: any) => s,
     hairlineWidth: 1,
+    absoluteFillObject: {},
+    flatten: (s: any) => s,
   },
   Dimensions: {
     get: jest.fn().mockReturnValue({ width: 375, height: 812 }),
   },
+  View: 'View',
+  Text: 'Text',
+  TextInput: 'TextInput',
+  TouchableOpacity: 'TouchableOpacity',
+  TouchableWithoutFeedback: 'TouchableWithoutFeedback',
+  Modal: 'Modal',
+  KeyboardAvoidingView: 'KeyboardAvoidingView',
+  ScrollView: 'ScrollView',
+  FlatList: (props: any) => {
+    const React = require('react');
+    return React.createElement(
+      'FlatList',
+      props,
+      props.data?.map((item: any, index: number) => 
+        React.createElement('View', { key: index }, props.renderItem({ item, index }))
+      )
+    );
+  },
+  Pressable: 'Pressable',
+  ActivityIndicator: 'ActivityIndicator',
+  Image: 'Image',
 }));
 
 // Mock AsyncStorage
