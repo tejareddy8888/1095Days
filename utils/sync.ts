@@ -72,7 +72,9 @@ export async function drainOutbox(
         }
         const latestByRow = new Map<string, OutboxEntry>();
         for (const b of batch) latestByRow.set(b.rowId, b); // seq-ordered → last set wins
-        const rows = [...latestByRow.values()].map((b) => b.payload);
+        const rows = [...latestByRow.values()]
+          .map((b) => b.payload)
+          .filter((p): p is Record<string, unknown> => p !== undefined);
         const { error } = await db
           .from(head.table)
           .upsert(rows, { onConflict: CONFLICT_KEY[head.table] ?? 'id' });
@@ -80,7 +82,10 @@ export async function drainOutbox(
         drained.push(...batch.map((b) => b.seq));
         i += batch.length;
       } else {
-        const { error } = await db.from(head.table).delete().eq('id', head.rowId);
+        const { error } = await db
+          .from(head.table)
+          .delete()
+          .eq(CONFLICT_KEY[head.table] ?? 'id', head.rowId);
         if (error) return { drained, error };
         drained.push(head.seq);
         i += 1;

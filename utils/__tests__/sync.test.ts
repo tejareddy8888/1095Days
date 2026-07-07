@@ -1,7 +1,7 @@
 import { mergeLww, getSupabase, drainOutbox, pullProfile } from '../sync';
 import { OutboxEntry } from '@/types';
 
-type Call = { table: string; op: string; rows?: unknown[]; onConflict?: string; eqVal?: string };
+type Call = { table: string; op: string; rows?: unknown[]; onConflict?: string; eqCol?: string; eqVal?: string };
 
 function fakeDb(failOnCall?: number) {
   const calls: Call[] = [];
@@ -14,8 +14,8 @@ function fakeDb(failOnCall?: number) {
         return Promise.resolve({ error: shouldFail() ? new Error('boom') : null });
       },
       delete: () => ({
-        eq: (_col: string, val: string) => {
-          calls.push({ table, op: 'delete', eqVal: val });
+        eq: (col: string, val: string) => {
+          calls.push({ table, op: 'delete', eqCol: col, eqVal: val });
           return Promise.resolve({ error: shouldFail() ? new Error('boom') : null });
         },
       }),
@@ -69,9 +69,11 @@ describe('drainOutbox', () => {
 
   it('handles deletes by rowId and is idempotent on re-drain', async () => {
     const entries = [entry(1, 'tasks', 't1', 'delete')];
-    const first = await drainOutbox(fakeDb().db, entries);
+    const { db, calls } = fakeDb();
+    const first = await drainOutbox(db, entries);
     const second = await drainOutbox(fakeDb().db, entries); // same entries again
     expect(first.drained).toEqual([1]);
+    expect(calls).toEqual([{ table: 'tasks', op: 'delete', eqCol: 'id', eqVal: 't1' }]);
     expect(second.drained).toEqual([1]); // at-least-once delivery is safe
   });
 });
