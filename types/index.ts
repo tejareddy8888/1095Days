@@ -248,3 +248,37 @@ export interface HikeData {
   totalPausedDuration: number;   // ms
   notes?: string;
 }
+
+// ── Dokodo Personal OS (spec §5) ──────────────────────────────────────────
+
+export interface Pillar {
+  id: string;          // pil_…
+  order: number;
+  name: string;
+  description?: string;
+}
+
+export interface Precept {
+  id: string;          // prc_…
+  order: number;
+  text: string;
+}
+
+// Lives as north_star jsonb on the profiles row — not its own table.
+export interface NorthStar {
+  strategyStatement: string;
+  pillars: Pillar[];
+  codeOfConduct: Precept[];
+  horizonStartDate: number; // epoch ms
+  horizonDays: number;      // default 1095
+}
+
+// Persisted sync outbox entry (spec §4).
+export interface OutboxEntry {
+  seq: number;                        // monotonic, preserves order
+  table: string;                      // e.g. 'profiles'
+  op: 'upsert' | 'delete';
+  rowId: string;                      // prefixed generateId id ('profile' sentinel for profiles)
+  payload?: Record<string, unknown>;  // full row for upsert (LWW — no partial patches, never user_id)
+  ts: number;                         // epoch ms, written into updated_at
+}
