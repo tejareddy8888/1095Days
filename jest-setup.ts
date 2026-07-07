@@ -70,18 +70,26 @@ jest.mock('expo-haptics', () => ({
 }));
 
 // Mock Notifee
-jest.mock('@notifee/react-native', () => ({
-  createChannel: jest.fn().mockResolvedValue(true),
-  displayNotification: jest.fn().mockResolvedValue(true),
-  requestPermission: jest.fn().mockResolvedValue({ status: 'granted' }),
-  stopForegroundService: jest.fn().mockResolvedValue(true),
-  cancelNotification: jest.fn().mockResolvedValue(true),
-  setNotificationCategories: jest.fn().mockResolvedValue(true),
-  onBackgroundEvent: jest.fn(),
-  AndroidImportance: { DEFAULT: 3, LOW: 2, HIGH: 4 },
-  AndroidColor: { RED: 'red', GREY: 'grey' },
-  EventType: { ACTION_PRESS: 1 },
-}));
+jest.mock('@notifee/react-native', () => {
+  const notifee = {
+    createChannel: jest.fn().mockResolvedValue(true),
+    displayNotification: jest.fn().mockResolvedValue(true),
+    requestPermission: jest.fn().mockResolvedValue({ status: 'granted' }),
+    stopForegroundService: jest.fn().mockResolvedValue(true),
+    cancelNotification: jest.fn().mockResolvedValue(true),
+    createTriggerNotification: jest.fn().mockResolvedValue(true),
+    setNotificationCategories: jest.fn().mockResolvedValue(true),
+    onBackgroundEvent: jest.fn(),
+  };
+  return {
+    __esModule: true,
+    default: notifee,
+    TriggerType: { TIMESTAMP: 0, INTERVAL: 1 },
+    AndroidImportance: { DEFAULT: 3, LOW: 2, HIGH: 4 },
+    AndroidColor: { RED: 'red', GREY: 'grey' },
+    EventType: { ACTION_PRESS: 1 },
+  };
+});
 
 // Mock BLE PLX
 jest.mock('@sfourdrinier/react-native-ble-plx', () => ({

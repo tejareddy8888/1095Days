@@ -405,7 +405,7 @@ export async function stopHikingForegroundService() {
 export async function scheduleTaskReminder(task: Task) {
   if (Platform.OS === 'web') return;
 
-  if (!task.reminderAt) return;
+  if (!task.reminderAt || task.reminderAt <= Date.now()) return;
 
   try {
     const trigger: TimestampTrigger = {

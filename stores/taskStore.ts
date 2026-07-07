@@ -64,6 +64,8 @@ export const useTaskStore = create<TaskStore>()(
             
             if (updates.status === 'done' || updates.status === 'dropped') {
               cancelTaskReminder(id);
+            } else if (updates.status === 'todo' && oldTask.status !== 'todo' && tasks[idx].reminderAt) {
+              scheduleTaskReminder(tasks[idx]);
             } else if (updates.reminderAt !== undefined) {
               if (updates.reminderAt === null) {
                 cancelTaskReminder(id);
