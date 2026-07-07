@@ -11,24 +11,26 @@ const InboxListInner = () => {
   const captures = allCaptures.filter((c) => !c.processed);
   const [selectedCapture, setSelectedCapture] = useState<CaptureItem | null>(null);
 
-  if (captures.length === 0 && !selectedCapture) return null;
-
   return (
-    <View style={styles.container}>
-      {captures.length > 0 && <Text style={styles.header}>Inbox ({captures.length})</Text>}
-      {captures.map((item) => (
-        <TouchableOpacity key={item.id} style={styles.item} onPress={() => setSelectedCapture(item)}>
-          <View style={styles.circle} />
-          <Text style={styles.itemText} numberOfLines={1}>{item.text}</Text>
-          <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
-        </TouchableOpacity>
-      ))}
+    <>
+      {captures.length > 0 && (
+        <View style={styles.container}>
+          <Text style={styles.header}>Inbox ({captures.length})</Text>
+          {captures.map((item) => (
+            <TouchableOpacity key={item.id} style={styles.item} onPress={() => setSelectedCapture(item)}>
+              <View style={styles.circle} />
+              <Text style={styles.itemText} numberOfLines={2}>{item.text}</Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textTertiary} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
       <TaskDetailSheet 
         capture={selectedCapture || undefined} 
         visible={!!selectedCapture}
         onClose={() => setSelectedCapture(null)} 
       />
-    </View>
+    </>
   );
 };
 

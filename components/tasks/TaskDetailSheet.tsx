@@ -71,6 +71,10 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       Alert.alert('Invalid Input', 'Please enter a valid number for reminder.');
       return;
     }
+    if (scheduledDate.trim() !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate.trim())) {
+      Alert.alert('Invalid Input', 'Please enter a valid date in YYYY-MM-DD format.');
+      return;
+    }
 
     let finalTaskId = taskId;
     const parsedEstimate = estimateMin.trim() !== '' ? parseInt(estimateMin.trim(), 10) : null;
