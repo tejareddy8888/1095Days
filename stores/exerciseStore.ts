@@ -10,6 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Exercise, ExerciseCategory, MuscleGroup, EquipmentType, ExerciseType } from '@/types';
 import { seedExercises } from '@/data/exercises';
+import { useSyncStore } from './syncStore';
 
 // ─── Filter types ──────────────────────────────────────────────────
 
@@ -44,11 +45,12 @@ interface ExerciseStore {
   // Actions
   setFilter: <K extends keyof ExerciseFilters>(key: K, value: ExerciseFilters[K]) => void;
   resetFilters: () => void;
-  addCustomExercise: (exercise: Omit<Exercise, 'id' | 'isCustom' | 'images'>) => Exercise;
+  addCustomExercise: (exercise: Omit<Exercise, 'id' | 'isCustom' | 'images' | 'updatedAt'>) => Exercise;
   deleteCustomExercise: (id: string) => void;
   getExerciseById: (id: string) => Exercise | undefined;
   getFilteredExercises: () => Exercise[];
   setHydrated: () => void;
+  initializeSync: () => void;
 }
 
 /** Generate a unique ID for custom exercises */
@@ -125,12 +127,15 @@ export const useExerciseStore = create<ExerciseStore>()(
           id: generateId(),
           isCustom: true,
           images: [],
+          updatedAt: Date.now(),
         };
 
         set((state) => ({
           customExercises: [...state.customExercises, newExercise],
           exercises: [...seedExercises, ...state.customExercises, newExercise],
         }));
+
+        useSyncStore.getState().enqueue('exercises', 'upsert', newExercise.id, newExercise);
 
         return newExercise;
       },
@@ -143,6 +148,7 @@ export const useExerciseStore = create<ExerciseStore>()(
             exercises: [...seedExercises, ...updated],
           };
         });
+        useSyncStore.getState().enqueue('exercises', 'delete', id, null);
       },
 
       getExerciseById: (id) => {
@@ -160,6 +166,31 @@ export const useExerciseStore = create<ExerciseStore>()(
         set({
           hydrated: true,
           exercises: [...seedExercises, ...customExercises],
+        });
+      },
+
+      initializeSync: () => {
+        useSyncStore.getState().registerPullHandler('exercises', (updates) => {
+          set((state) => {
+            const newCustom = [...state.customExercises];
+            for (const update of updates) {
+              if (update.operation === 'delete') {
+                const idx = newCustom.findIndex(e => e.id === update.recordId);
+                if (idx >= 0) newCustom.splice(idx, 1);
+              } else {
+                const idx = newCustom.findIndex(e => e.id === update.recordId);
+                if (idx >= 0) {
+                  newCustom[idx] = update.payload as Exercise;
+                } else {
+                  newCustom.push(update.payload as Exercise);
+                }
+              }
+            }
+            return {
+              customExercises: newCustom,
+              exercises: [...seedExercises, ...newCustom],
+            };
+          });
         });
       },
     }),

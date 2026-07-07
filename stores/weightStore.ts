@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WeightLog, WeightUnit } from '@/types';
 import { useSettingsStore } from './settingsStore';
 import { saveWeightToHealthKit } from '@/utils/healthKit';
+import { useSyncStore } from './syncStore';
 
 interface WeightStore {
   weightHistory: WeightLog[];
@@ -12,6 +13,7 @@ interface WeightStore {
   addWeightLog: (weight: number, unit: WeightUnit, date?: number) => void;
   removeWeightLog: (id: string) => void;
   setHydrated: () => void;
+  initializeSync: () => void;
 }
 
 export const useWeightStore = create<WeightStore>()(
@@ -26,6 +28,7 @@ export const useWeightStore = create<WeightStore>()(
           weight,
           unit,
           date,
+          updatedAt: Date.now(),
         };
 
         set((state) => {
@@ -47,16 +50,41 @@ export const useWeightStore = create<WeightStore>()(
 
           return { weightHistory: newHistory };
         });
+
+        useSyncStore.getState().enqueue('weight_logs', 'upsert', newLog.id, newLog);
       },
 
       removeWeightLog: (id) => {
         set((state) => ({
           weightHistory: state.weightHistory.filter((log) => log.id !== id),
         }));
+        useSyncStore.getState().enqueue('weight_logs', 'delete', id, null);
       },
 
       setHydrated: () => {
         set({ hydrated: true });
+      },
+
+      initializeSync: () => {
+        useSyncStore.getState().registerPullHandler('weight_logs', (updates) => {
+          set((state) => {
+            const newHistory = [...state.weightHistory];
+            for (const update of updates) {
+              if (update.operation === 'delete') {
+                const idx = newHistory.findIndex(l => l.id === update.recordId);
+                if (idx >= 0) newHistory.splice(idx, 1);
+              } else {
+                const idx = newHistory.findIndex(l => l.id === update.recordId);
+                if (idx >= 0) {
+                  newHistory[idx] = update.payload as WeightLog;
+                } else {
+                  newHistory.push(update.payload as WeightLog);
+                }
+              }
+            }
+            return { weightHistory: newHistory.sort((a, b) => b.date - a.date) };
+          });
+        });
       },
     }),
     {

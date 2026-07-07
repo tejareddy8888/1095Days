@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Template } from '@/types';
+import { useSyncStore } from './syncStore';
 
 // Seed data representing a basic PPL routine
 const seedTemplates: Template[] = [
@@ -62,6 +63,7 @@ interface TemplateStore {
   deleteTemplate: (id: string) => void;
   getTemplateById: (id: string) => Template | undefined;
   setHydrated: () => void;
+  initializeSync: () => void;
 }
 
 function generateId(): string {
@@ -82,20 +84,27 @@ export const useTemplateStore = create<TemplateStore>()(
           updatedAt: Date.now(),
         };
         set((state) => ({ templates: [...state.templates, newTemplate] }));
+        useSyncStore.getState().enqueue('templates', 'upsert', newTemplate.id, newTemplate);
       },
 
       updateTemplate: (id, updates) => {
-        set((state) => ({
-          templates: state.templates.map((tpl) =>
+        set((state) => {
+          const templates = state.templates.map((tpl) =>
             tpl.id === id ? { ...tpl, ...updates, updatedAt: Date.now() } : tpl
-          ),
-        }));
+          );
+          const updatedTemplate = templates.find((tpl) => tpl.id === id);
+          if (updatedTemplate) {
+            useSyncStore.getState().enqueue('templates', 'upsert', id, updatedTemplate);
+          }
+          return { templates };
+        });
       },
 
       deleteTemplate: (id) => {
         set((state) => ({
           templates: state.templates.filter((tpl) => tpl.id !== id),
         }));
+        useSyncStore.getState().enqueue('templates', 'delete', id, null);
       },
 
       getTemplateById: (id) => {
@@ -104,6 +113,28 @@ export const useTemplateStore = create<TemplateStore>()(
 
       setHydrated: () => {
         set({ hydrated: true });
+      },
+
+      initializeSync: () => {
+        useSyncStore.getState().registerPullHandler('templates', (updates) => {
+          set((state) => {
+            const newTemplates = [...state.templates];
+            for (const update of updates) {
+              if (update.operation === 'delete') {
+                const idx = newTemplates.findIndex(t => t.id === update.recordId);
+                if (idx >= 0) newTemplates.splice(idx, 1);
+              } else {
+                const idx = newTemplates.findIndex(t => t.id === update.recordId);
+                if (idx >= 0) {
+                  newTemplates[idx] = update.payload as Template;
+                } else {
+                  newTemplates.push(update.payload as Template);
+                }
+              }
+            }
+            return { templates: newTemplates };
+          });
+        });
       },
     }),
     {
