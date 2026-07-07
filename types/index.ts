@@ -287,3 +287,109 @@ export interface OutboxEntry {
   payload?: Record<string, unknown>;  // full row for upsert (LWW — no partial patches, never user_id)
   ts: number;                         // epoch ms, written into updated_at
 }
+
+// ── Dokodo Foundation Types (Task 1) ──────────────────────────────────────
+
+export interface CaptureItem {
+  id: string; 
+  text: string; 
+  createdAt: number; 
+  updatedAt: number;
+  processed: boolean; 
+  processedAt?: number; 
+  taskId?: string; // taskId = resulting task (audit/undo)
+}
+
+export type TaskStatus = 'todo' | 'doing' | 'done' | 'dropped';
+
+export interface Task {
+  id: string; 
+  title: string; 
+  notes?: string;
+  status: TaskStatus;
+  goalId?: string; 
+  pillarId?: string;
+  scheduledDate?: string;   // 'YYYY-MM-DD'
+  reminderAt?: number;      // epoch ms
+  isDeepWork?: boolean;
+  estimateMin?: number;
+  createdAt: number; 
+  updatedAt: number;
+  startedAt?: number; 
+  completedAt?: number; 
+  droppedAt?: number;
+}
+
+export type GoalScope = 'monthly' | 'weekly';
+export type GoalStatus = 'active' | 'done' | 'dropped';
+
+export interface Goal {
+  id: string; 
+  title: string; 
+  scope: GoalScope;
+  pillarId?: string;
+  parentGoalId?: string;
+  periodStart: string; 
+  periodEnd: string;      // 'YYYY-MM-DD'
+  status: GoalStatus;
+  createdAt: number; 
+  updatedAt: number; 
+  completedAt?: number; 
+  droppedAt?: number;
+}
+
+export type BlockType = 'deep' | 'shallow' | 'rest' | 'fuel' | 'train';
+
+export interface TimeBlock {
+  id: string; 
+  date: string;        // 'YYYY-MM-DD'
+  startMin: number; 
+  endMin: number; // minutes from midnight
+  label: string; 
+  type: BlockType;
+  taskIds: string[];               // single source of truth for block↔task membership + ordering
+  workoutId?: string;              // when type==='train', links to the Body workout/hike it represents
+  calendarEventId?: string;        // present if mirrored from a synced device event (read-only)
+  createdAt: number; 
+  updatedAt: number;
+}
+
+export interface ProtocolBlockTemplate {
+  startMin: number;
+  endMin: number;
+  label: string;
+  type: BlockType;
+}
+
+export interface Protocol {
+  id: string;
+  name: string;
+  description?: string;
+  blocks: ProtocolBlockTemplate[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DeepWorkSession {
+  id: string; 
+  blockId?: string; 
+  taskId?: string;
+  startedAt: number; 
+  endedAt?: number; 
+  durationSec: number;
+  createdAt: number; 
+  updatedAt: number;
+}
+
+export type JournalType = 'integration' | 'shadow' | 'governance';
+
+export interface JournalEntry {
+  id: string; 
+  date: string;        // 'YYYY-MM-DD'
+  type: JournalType;
+  prompt?: string; 
+  body: string;
+  resistanceTag?: string;          // Jungian "where did I feel resistance"
+  createdAt: number; 
+  updatedAt: number;
+}
