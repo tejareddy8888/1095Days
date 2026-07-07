@@ -14,7 +14,7 @@ create table if not exists public.hikes (
   id text primary key, user_id uuid not null default auth.uid(), name text not null, started_at bigint not null, completed_at bigint, duration integer, total_distance numeric not null, elevation_gain numeric not null, elevation_loss numeric not null, max_altitude numeric, min_altitude numeric, average_speed numeric not null, average_pace numeric not null, peak_hr integer, average_heart_rate integer, calories integer, trimp numeric, hrv_rmssd numeric, notes text, updated_at bigint not null default 0
 );
 create table if not exists public.workout_samples (
-  id text primary key, user_id uuid not null default auth.uid(), parent_id text not null, parent_kind text not null check (parent_kind in ('workout', 'hike')), kind text not null check (kind in ('hr', 'gps')), chunk_index integer not null, data jsonb not null, updated_at bigint not null default 0
+  id text primary key, user_id uuid not null default auth.uid(), parent_id text not null, parent_kind text not null check (parent_kind in ('workout', 'hike')), kind text not null check (kind in ('hr', 'gps')), chunk_index integer not null, data jsonb not null check (jsonb_typeof(data) = 'array' and jsonb_array_length(data) <= 500), updated_at bigint not null default 0
 );
 create table if not exists public.personal_records (
   id text primary key, user_id uuid not null default auth.uid(), exercise_id text not null, type text not null, value numeric not null, date bigint not null, workout_id text not null, updated_at bigint not null default 0
