@@ -102,8 +102,8 @@
     },
     "extra": {
       "router": {},
-      "supabaseUrl": "",
-      "supabaseAnonKey": ""
+      "supabaseUrl": "https://gqnhvvzlyafqxrpbflnr.supabase.co",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdxbmh2dnpseWFmcXhycGJmbG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MTk0MjIsImV4cCI6MjA5ODk5NTQyMn0.vvfMkjg5H0xsXRoS3qJ_hCwjTurxyLR7PjyP5JtUps0"
     }
   }
 }
