@@ -51,7 +51,7 @@ export default function OnboardingScreen() {
       <Text style={styles.welcomeSub}>Three years. One heartbeat at a time. A Polar H10 training log that lives entirely on your phone.</Text>
       
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>What's your name?</Text>
+        <Text style={styles.label}>What&apos;s your name?</Text>
         <Input
           placeholder="Enter your name"
           value={name}
@@ -64,7 +64,7 @@ export default function OnboardingScreen() {
 
   const renderStep1 = () => (
     <View style={styles.stepContainer}>
-      <Text style={styles.stepTitle}>Let's get to know you</Text>
+      <Text style={styles.stepTitle}>Let&apos;s get to know you</Text>
       <Text style={styles.stepSub}>This helps us calculate calories and HR zones accurately.</Text>
       
       <View style={styles.inputGroup}>

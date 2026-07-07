@@ -231,10 +231,6 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc, drag, isActive }
   const { userProfile } = useSettingsStore();
 
   const dbExercise = getExerciseById(workoutExercise.exerciseId);
-  if (!dbExercise) return null;
-
-  const isCardio = dbExercise.exerciseType === 'cardio';
-  const isBarbell = dbExercise.equipment === 'barbell';
 
   const heaviestWeight = React.useMemo(() => {
     return Math.max(...workoutExercise.sets.map(s => s.weight || 0));
@@ -247,6 +243,11 @@ function ActiveExerciseCard({ workoutExercise, onOpenPlateCalc, drag, isActive }
     }
     return null;
   }, [history, workoutExercise.exerciseId]);
+
+  if (!dbExercise) return null;
+
+  const isCardio = dbExercise.exerciseType === 'cardio';
+  const isBarbell = dbExercise.equipment === 'barbell';
 
    const handleOptions = () => {
      if (Platform.OS === 'web') {
