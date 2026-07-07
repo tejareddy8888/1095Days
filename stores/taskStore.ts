@@ -5,6 +5,7 @@ import { Task, TaskStatus } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
 import { generateId } from '@/utils/ids';
 import { applyLwwUpdate } from '@/utils/storeHelpers';
+import { scheduleTaskReminder, cancelTaskReminder } from '@/utils/notifications';
 
 interface TaskStore {
   tasks: Task[];
@@ -40,6 +41,11 @@ export const useTaskStore = create<TaskStore>()(
         }));
 
         useSyncStore.getState().enqueue('tasks', 'upsert', id, newTask);
+        
+        if (newTask.reminderAt) {
+          scheduleTaskReminder(newTask);
+        }
+        
         return id;
       },
 
@@ -48,12 +54,25 @@ export const useTaskStore = create<TaskStore>()(
           const tasks = [...state.tasks];
           const idx = tasks.findIndex((t) => t.id === id);
           if (idx !== -1) {
+            const oldTask = tasks[idx];
             tasks[idx] = {
-              ...tasks[idx],
+              ...oldTask,
               ...updates,
               updatedAt: Date.now(),
             };
             useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
+            
+            if (updates.status === 'done' || updates.status === 'dropped') {
+              cancelTaskReminder(id);
+            } else if (updates.reminderAt !== undefined) {
+              if (updates.reminderAt === null) {
+                cancelTaskReminder(id);
+              } else if (updates.reminderAt !== oldTask.reminderAt) {
+                scheduleTaskReminder(tasks[idx]);
+              }
+            } else if (updates.title && oldTask.reminderAt) {
+              scheduleTaskReminder(tasks[idx]);
+            }
           }
           return { tasks };
         });
@@ -71,6 +90,7 @@ export const useTaskStore = create<TaskStore>()(
               updatedAt: Date.now(),
             };
             useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
+            cancelTaskReminder(id);
           }
           return { tasks };
         });
@@ -88,6 +108,7 @@ export const useTaskStore = create<TaskStore>()(
               updatedAt: Date.now(),
             };
             useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
+            cancelTaskReminder(id);
           }
           return { tasks };
         });

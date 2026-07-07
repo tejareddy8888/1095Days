@@ -1,5 +1,6 @@
 import notifee, { AndroidColor, AndroidImportance, TriggerType, RepeatFrequency, TimestampTrigger, EventType, AndroidAction, AndroidForegroundServiceType } from '@notifee/react-native';
 import { Platform } from 'react-native';
+import { Task } from '@/types';
 
 const CHANNEL_ID = 'workout-session';
 const REMINDER_CHANNEL_ID = 'daily-reminders';
@@ -396,5 +397,53 @@ export async function stopHikingForegroundService() {
     await notifee.cancelNotification('hiking-notification');
   } catch (error) {
     console.error('Failed to stop hiking foreground service:', error);
+  }
+}
+
+// ─── Task Reminders ────────────────────────────────────────────────
+
+export async function scheduleTaskReminder(task: Task) {
+  if (Platform.OS === 'web') return;
+
+  if (!task.reminderAt) return;
+
+  try {
+    const trigger: TimestampTrigger = {
+      type: TriggerType.TIMESTAMP,
+      timestamp: task.reminderAt,
+      alarmManager: true, // Required for exact timing on Android
+    };
+
+    await notifee.createChannel({
+      id: REMINDER_CHANNEL_ID,
+      name: 'Daily Reminders',
+      importance: AndroidImportance.HIGH,
+    });
+
+    await notifee.createTriggerNotification(
+      {
+        id: `task-reminder-${task.id}`,
+        title: 'Task Reminder',
+        body: task.title,
+        android: {
+          channelId: REMINDER_CHANNEL_ID,
+          pressAction: {
+            id: 'default',
+          },
+        },
+      },
+      trigger,
+    );
+  } catch (error) {
+    console.error('Failed to schedule task reminder:', error);
+  }
+}
+
+export async function cancelTaskReminder(taskId: string) {
+  if (Platform.OS === 'web') return;
+  try {
+    await notifee.cancelNotification(`task-reminder-${taskId}`);
+  } catch (error) {
+    console.error('Failed to cancel task reminder:', error);
   }
 }
