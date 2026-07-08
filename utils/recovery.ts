@@ -149,3 +149,64 @@ export function updateBaseline(
     nights: baseline.nights + 1,
   };
 }
+
+export type RecoveryCategory =
+  | 'calibrating'
+  | 'very poor'
+  | 'poor'
+  | 'compromised'
+  | 'ok'
+  | 'good'
+  | 'very good';
+
+export interface AnsWeights {
+  hr: number;
+  rmssd: number;
+  breathing: number;
+}
+
+// Polar's stated priority: HR heaviest, breathing lightest.
+export const DEFAULT_ANS_WEIGHTS: AnsWeights = { hr: 0.5, rmssd: 0.35, breathing: 0.15 };
+
+export interface AnsScoreResult {
+  raw: number;
+  scaled: number;
+  category: RecoveryCategory;
+}
+
+const COLD_START_NIGHTS = 7;
+// Fractional deviations are small (~0.1); scale so a 10% swing ≈ 5 points.
+const ANS_SCALE = 50;
+
+function categorize(scaled: number): RecoveryCategory {
+  if (scaled >= 5) return 'very good';
+  if (scaled >= 2) return 'good';
+  if (scaled >= -1) return 'ok';
+  if (scaled >= -4) return 'compromised';
+  if (scaled >= -7) return 'poor';
+  return 'very poor';
+}
+
+/**
+ * Composite ANS recovery score in [-10, +10], mirroring Nightly Recharge's
+ * ANS-charge: lower HR & breathing and higher RMSSD than personal baseline
+ * indicate better recovery. Weights are calibration knobs.
+ */
+export function ansScore(
+  nightly: NightlyInput,
+  baseline: RecoveryBaseline,
+  weights: AnsWeights = DEFAULT_ANS_WEIGHTS,
+): AnsScoreResult {
+  if (baseline.nights < COLD_START_NIGHTS) {
+    return { raw: 0, scaled: 0, category: 'calibrating' };
+  }
+  const rel = (n: number, base: number) => (base > 0 ? (n - base) / base : 0);
+  const hrNorm = rel(nightly.meanHR, baseline.meanHR);
+  const rmssdNorm = rel(nightly.rmssd, baseline.rmssd);
+  const brNorm = rel(nightly.breathingRate, baseline.breathingRate);
+
+  const raw =
+    weights.hr * -hrNorm + weights.rmssd * rmssdNorm + weights.breathing * -brNorm;
+  const scaled = Math.max(-10, Math.min(10, raw * ANS_SCALE));
+  return { raw, scaled, category: categorize(scaled) };
+}

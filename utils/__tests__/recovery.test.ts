@@ -1,4 +1,5 @@
-import { computeRMSSD, cleanRR, timeDomain, estimateBreathingRate, updateBaseline } from '../recovery';
+import { ansScore, computeRMSSD, cleanRR, timeDomain, estimateBreathingRate, updateBaseline, DEFAULT_ANS_WEIGHTS } from '../recovery';
+import type { RecoveryBaseline } from '../recovery';
 
 describe('computeRMSSD', () => {
   it('returns 0 for arrays shorter than 2', () => {
@@ -86,5 +87,35 @@ describe('updateBaseline', () => {
     }
     expect(b.meanHR).toBeCloseTo(60, 1);
     expect(b.nights).toBe(101);
+  });
+});
+
+function warmBaseline(): RecoveryBaseline {
+  // 10 identical nights -> nights=10 (past cold-start), stable baseline
+  let b = updateBaseline(null, { meanHR: 60, rmssd: 40, breathingRate: 14 });
+  for (let i = 0; i < 9; i++) b = updateBaseline(b, { meanHR: 60, rmssd: 40, breathingRate: 14 });
+  return b;
+}
+
+describe('ansScore', () => {
+  it('returns calibrating before 7 nights', () => {
+    const b = updateBaseline(null, { meanHR: 60, rmssd: 40, breathingRate: 14 }); // nights=1
+    const r = ansScore({ meanHR: 55, rmssd: 55, breathingRate: 12 }, b);
+    expect(r.category).toBe('calibrating');
+    expect(r.scaled).toBe(0);
+  });
+
+  it('is monotonic in RMSSD: higher RMSSD -> higher score', () => {
+    const b = warmBaseline();
+    const low = ansScore({ meanHR: 60, rmssd: 30, breathingRate: 14 }, b);
+    const high = ansScore({ meanHR: 60, rmssd: 55, breathingRate: 14 }, b);
+    expect(high.scaled).toBeGreaterThan(low.scaled);
+  });
+
+  it('scores a well-recovered night positive (low HR, high RMSSD, low breathing)', () => {
+    const b = warmBaseline();
+    const r = ansScore({ meanHR: 52, rmssd: 55, breathingRate: 12 }, b, DEFAULT_ANS_WEIGHTS);
+    expect(r.scaled).toBeGreaterThan(0);
+    expect(['good', 'very good', 'ok']).toContain(r.category);
   });
 });
