@@ -210,3 +210,46 @@ export function ansScore(
   const scaled = Math.max(-10, Math.min(10, raw * ANS_SCALE));
   return { raw, scaled, category: categorize(scaled) };
 }
+
+export interface NightlyRecovery {
+  meanHR: number;
+  rmssd: number;
+  sdnn: number;
+  pnn50: number;
+  breathingRate: number;
+  ansRaw: number;
+  ansScaled: number;
+  category: RecoveryCategory;
+}
+
+const EMPTY_BASELINE: RecoveryBaseline = { meanHR: 0, rmssd: 0, breathingRate: 0, nights: 0 };
+
+/**
+ * End-to-end: RR array (the recovery window, chosen upstream in Phase 21) ->
+ * cleaned metrics + ANS score against the rolling baseline. A null baseline is
+ * treated as 0 nights, so the score is 'calibrating'.
+ */
+export function computeNightlyRecovery(
+  rr: number[],
+  baseline: RecoveryBaseline | null,
+  weights: AnsWeights = DEFAULT_ANS_WEIGHTS,
+): NightlyRecovery {
+  const clean = cleanRR(rr);
+  const td = timeDomain(clean);
+  const breathingRate = estimateBreathingRate(clean);
+  const score = ansScore(
+    { meanHR: td.meanHR, rmssd: td.rmssd, breathingRate },
+    baseline ?? EMPTY_BASELINE,
+    weights,
+  );
+  return {
+    meanHR: td.meanHR,
+    rmssd: td.rmssd,
+    sdnn: td.sdnn,
+    pnn50: td.pnn50,
+    breathingRate,
+    ansRaw: score.raw,
+    ansScaled: score.scaled,
+    category: score.category,
+  };
+}

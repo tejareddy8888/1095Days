@@ -1,4 +1,4 @@
-import { ansScore, computeRMSSD, cleanRR, timeDomain, estimateBreathingRate, updateBaseline, DEFAULT_ANS_WEIGHTS } from '../recovery';
+import { ansScore, computeRMSSD, cleanRR, timeDomain, estimateBreathingRate, updateBaseline, DEFAULT_ANS_WEIGHTS, computeNightlyRecovery } from '../recovery';
 import type { RecoveryBaseline } from '../recovery';
 
 describe('computeRMSSD', () => {
@@ -117,5 +117,18 @@ describe('ansScore', () => {
     const r = ansScore({ meanHR: 52, rmssd: 55, breathingRate: 12 }, b, DEFAULT_ANS_WEIGHTS);
     expect(r.scaled).toBeGreaterThan(0);
     expect(['good', 'very good', 'ok']).toContain(r.category);
+  });
+});
+
+describe('computeNightlyRecovery', () => {
+  it('produces a full metrics object and is calibrating with no baseline', () => {
+    const rr = Array.from({ length: 300 }, (_, i) => 900 + 40 * Math.sin(i / 3));
+    const out = computeNightlyRecovery(rr, null);
+    expect(out.rmssd).toBeGreaterThan(0);
+    expect(out.breathingRate).toBeGreaterThan(0);
+    expect(out.category).toBe('calibrating');
+    expect(out).toHaveProperty('sdnn');
+    expect(out).toHaveProperty('pnn50');
+    expect(out).toHaveProperty('ansScaled');
   });
 });
