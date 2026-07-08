@@ -88,3 +88,29 @@ export function timeDomain(rr: number[]): TimeDomainMetrics {
 
   return { meanHR, meanRR, rmssd: computeRMSSD(rr), sdnn, pnn50 };
 }
+
+/**
+ * Estimate breathing rate (breaths/min) from RR-interval oscillation
+ * (respiratory sinus arrhythmia). Detrend by the mean, count zero crossings
+ * of the oscillation; a full breath cycle = 2 crossings. Rate = cycles per
+ * minute of elapsed time (sum of RR).
+ * // ponytail: naive detrend + zero-crossing count. Ceiling: FFT of the
+ * //           respiratory band (0.1-0.4 Hz) if this proves too noisy on
+ * //           real nights.
+ */
+export function estimateBreathingRate(rr: number[]): number {
+  if (rr.length < 4) return 0;
+  const mean = rr.reduce((a, b) => a + b, 0) / rr.length;
+  const centered = rr.map((v) => v - mean);
+
+  let crossings = 0;
+  for (let i = 1; i < centered.length; i++) {
+    const a = centered[i - 1];
+    const b = centered[i];
+    if ((a <= 0 && b > 0) || (a >= 0 && b < 0)) crossings++;
+  }
+  const cycles = crossings / 2;
+  const durationMin = rr.reduce((a, b) => a + b, 0) / 60000;
+  if (durationMin <= 0) return 0;
+  return cycles / durationMin;
+}

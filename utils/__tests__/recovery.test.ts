@@ -1,4 +1,4 @@
-import { computeRMSSD, cleanRR, timeDomain } from '../recovery';
+import { computeRMSSD, cleanRR, timeDomain, estimateBreathingRate } from '../recovery';
 
 describe('computeRMSSD', () => {
   it('returns 0 for arrays shorter than 2', () => {
@@ -42,5 +42,24 @@ describe('timeDomain', () => {
 
   it('returns zeros for empty input', () => {
     expect(timeDomain([])).toEqual({ meanHR: 0, meanRR: 0, rmssd: 0, sdnn: 0, pnn50: 0 });
+  });
+});
+
+describe('estimateBreathingRate', () => {
+  it('recovers a known respiratory rate from a synthetic RSA series', () => {
+    // 60 beats of ~1000ms (~60s total) modulated by 10 full sine cycles
+    // -> ~10 breaths/min.
+    const rr: number[] = [];
+    const cycles = 10;
+    const beats = 60;
+    for (let i = 0; i < beats; i++) {
+      const phase = (i / beats) * cycles * 2 * Math.PI;
+      rr.push(1000 + 100 * Math.sin(phase));
+    }
+    expect(estimateBreathingRate(rr)).toBeCloseTo(10, 0); // within ~1 bpm
+  });
+
+  it('returns 0 for tiny inputs', () => {
+    expect(estimateBreathingRate([800, 810])).toBe(0);
   });
 });
