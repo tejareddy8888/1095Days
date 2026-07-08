@@ -1,4 +1,4 @@
-import { computeRMSSD, cleanRR } from '../recovery';
+import { computeRMSSD, cleanRR, timeDomain } from '../recovery';
 
 describe('computeRMSSD', () => {
   it('returns 0 for arrays shorter than 2', () => {
@@ -25,5 +25,22 @@ describe('cleanRR', () => {
 
   it('keeps a clean series intact', () => {
     expect(cleanRR([800, 812, 805, 820, 808])).toEqual([800, 812, 805, 820, 808]);
+  });
+});
+
+describe('timeDomain', () => {
+  it('computes mean HR, mean RR, SDNN and pNN50', () => {
+    const rr = [800, 900, 850, 820];
+    const m = timeDomain(rr);
+    expect(m.meanRR).toBeCloseTo(842.5, 1);
+    expect(m.meanHR).toBeCloseTo(60000 / 842.5, 1);
+    // successive diffs: 100, -50, -30 -> |diff|>50 : first only -> 1/3 = 33.33%
+    expect(m.pnn50).toBeCloseTo(33.333, 2);
+    // population stddev of [800,900,850,820] = 37.6662...
+    expect(m.sdnn).toBeCloseTo(37.666, 2);
+  });
+
+  it('returns zeros for empty input', () => {
+    expect(timeDomain([])).toEqual({ meanHR: 0, meanRR: 0, rmssd: 0, sdnn: 0, pnn50: 0 });
   });
 });

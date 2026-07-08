@@ -60,3 +60,31 @@ export function cleanRR(rr: number[], opts: CleanRROptions = {}): number[] {
 
   return inRange;
 }
+
+export interface TimeDomainMetrics {
+  meanHR: number;
+  meanRR: number;
+  rmssd: number;
+  sdnn: number;
+  pnn50: number;
+}
+
+/** Standard time-domain HRV metrics over a cleaned RR array (ms). */
+export function timeDomain(rr: number[]): TimeDomainMetrics {
+  if (rr.length === 0) {
+    return { meanHR: 0, meanRR: 0, rmssd: 0, sdnn: 0, pnn50: 0 };
+  }
+  const meanRR = rr.reduce((a, b) => a + b, 0) / rr.length;
+  const meanHR = meanRR > 0 ? 60000 / meanRR : 0;
+  const variance = rr.reduce((a, b) => a + (b - meanRR) ** 2, 0) / rr.length;
+  const sdnn = Math.sqrt(variance);
+
+  let over50 = 0;
+  const diffs = rr.length - 1;
+  for (let i = 1; i < rr.length; i++) {
+    if (Math.abs(rr[i] - rr[i - 1]) > 50) over50++;
+  }
+  const pnn50 = diffs > 0 ? (over50 / diffs) * 100 : 0;
+
+  return { meanHR, meanRR, rmssd: computeRMSSD(rr), sdnn, pnn50 };
+}
