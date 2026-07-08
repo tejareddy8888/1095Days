@@ -131,4 +131,20 @@ describe('computeNightlyRecovery', () => {
     expect(out).toHaveProperty('pnn50');
     expect(out).toHaveProperty('ansScaled');
   });
+
+  it('does not score a zero-data night as recovered', () => {
+    const warm = { meanHR: 60, rmssd: 40, breathingRate: 14, nights: 10 };
+    const out = computeNightlyRecovery([], warm);
+    expect(out.category).toBe('insufficient');
+    expect(out.ansScaled).toBe(0);
+  });
+
+  it('exercises the scoring path against a warm baseline', () => {
+    const warm = { meanHR: 60, rmssd: 40, breathingRate: 14, nights: 10 };
+    const rr = Array.from({ length: 300 }, (_, i) => 900 + 40 * Math.sin(i / 3));
+    const out = computeNightlyRecovery(rr, warm);
+    expect(out.category).not.toBe('calibrating');
+    expect(out.category).not.toBe('insufficient');
+    expect(typeof out.ansScaled).toBe('number');
+  });
 });

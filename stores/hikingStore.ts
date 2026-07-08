@@ -23,6 +23,7 @@ import {
 } from '@/utils/notifications';
 import { saveHikeToHealthKit } from '@/utils/healthKit';
 import { saveTimeSeriesChunks } from '@/utils/timeSeriesCache';
+import { computeRMSSD } from '@/utils/recovery';
 import { useSyncStore, registerPullHandler } from './syncStore';
 import {
   haversineDistance,
@@ -616,16 +617,8 @@ export const useHikingStore = create<HikingStore>()(
         }
 
         // Calculate HRV (RMSSD) from RR intervals
-        let hrvRMSSD = 0;
         const allRR = readings.flatMap((r) => r.rrIntervals || []);
-        if (allRR.length > 1) {
-          let sumSquaredDiffs = 0;
-          for (let i = 1; i < allRR.length; i++) {
-            const diff = allRR[i] - allRR[i - 1];
-            sumSquaredDiffs += diff * diff;
-          }
-          hrvRMSSD = Math.sqrt(sumSquaredDiffs / (allRR.length - 1));
-        }
+        const hrvRMSSD = computeRMSSD(allRR);
 
         const finishedHike: HikeData = {
           ...activeHike,

@@ -157,7 +157,8 @@ export type RecoveryCategory =
   | 'compromised'
   | 'ok'
   | 'good'
-  | 'very good';
+  | 'very good'
+  | 'insufficient';
 
 export interface AnsWeights {
   hr: number;
@@ -237,6 +238,22 @@ export function computeNightlyRecovery(
   const clean = cleanRR(rr);
   const td = timeDomain(clean);
   const breathingRate = estimateBreathingRate(clean);
+
+  // Guard degenerate nights (no beats / all artifacts): a zero HR would
+  // otherwise read as far-below-baseline = great recovery and score high.
+  if (clean.length < 4 || td.meanHR === 0) {
+    return {
+      meanHR: td.meanHR,
+      rmssd: td.rmssd,
+      sdnn: td.sdnn,
+      pnn50: td.pnn50,
+      breathingRate,
+      ansRaw: 0,
+      ansScaled: 0,
+      category: 'insufficient',
+    };
+  }
+
   const score = ansScore(
     { meanHR: td.meanHR, rmssd: td.rmssd, breathingRate },
     baseline ?? EMPTY_BASELINE,
