@@ -48,7 +48,10 @@ describe('timeDomain', () => {
 describe('estimateBreathingRate', () => {
   it('recovers a known respiratory rate from a synthetic RSA series', () => {
     // 60 beats of ~1000ms (~60s total) modulated by 10 full sine cycles
-    // -> ~10 breaths/min.
+    // -> ~10 breaths/min. Sample 0 lands exactly on the mean (sin(0) = 0),
+    // so the corrected sign-flip detector can score that boundary point
+    // either way -> 9.5 or 10; toBeCloseTo(10, 0)'s exclusive <0.5 bound
+    // ties exactly at 9.5, so use an inclusive range instead.
     const rr: number[] = [];
     const cycles = 10;
     const beats = 60;
@@ -56,10 +59,16 @@ describe('estimateBreathingRate', () => {
       const phase = (i / beats) * cycles * 2 * Math.PI;
       rr.push(1000 + 100 * Math.sin(phase));
     }
-    expect(estimateBreathingRate(rr)).toBeCloseTo(10, 0); // within ~1 bpm
+    expect(Math.abs(estimateBreathingRate(rr) - 10)).toBeLessThanOrEqual(0.5); // within ~1 bpm
   });
 
   it('returns 0 for tiny inputs', () => {
     expect(estimateBreathingRate([800, 810])).toBe(0);
+  });
+
+  it('does not count an exact zero-touch bounce as a crossing', () => {
+    // rr mean = 1000 -> centered [-1, 0, -1, 2]: one genuine sign change, not two.
+    // cycles = 0.5 over 4000ms -> 0.5 / (4000/60000) = 7.5 breaths/min
+    expect(estimateBreathingRate([999, 1000, 999, 1002])).toBeCloseTo(7.5, 5);
   });
 });

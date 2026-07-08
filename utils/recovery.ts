@@ -104,10 +104,13 @@ export function estimateBreathingRate(rr: number[]): number {
   const centered = rr.map((v) => v - mean);
 
   let crossings = 0;
-  for (let i = 1; i < centered.length; i++) {
-    const a = centered[i - 1];
-    const b = centered[i];
-    if ((a <= 0 && b > 0) || (a >= 0 && b < 0)) crossings++;
+  let lastSign = 0; // sign of the last non-zero centered sample
+  for (let i = 0; i < centered.length; i++) {
+    const s = centered[i] > 0 ? 1 : centered[i] < 0 ? -1 : 0;
+    if (s !== 0) {
+      if (lastSign !== 0 && s !== lastSign) crossings++;
+      lastSign = s;
+    }
   }
   const cycles = crossings / 2;
   const durationMin = rr.reduce((a, b) => a + b, 0) / 60000;
