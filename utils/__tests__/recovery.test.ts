@@ -1,4 +1,4 @@
-import { computeRMSSD, cleanRR, timeDomain, estimateBreathingRate } from '../recovery';
+import { computeRMSSD, cleanRR, timeDomain, estimateBreathingRate, updateBaseline } from '../recovery';
 
 describe('computeRMSSD', () => {
   it('returns 0 for arrays shorter than 2', () => {
@@ -70,5 +70,21 @@ describe('estimateBreathingRate', () => {
     // rr mean = 1000 -> centered [-1, 0, -1, 2]: one genuine sign change, not two.
     // cycles = 0.5 over 4000ms -> 0.5 / (4000/60000) = 7.5 breaths/min
     expect(estimateBreathingRate([999, 1000, 999, 1002])).toBeCloseTo(7.5, 5);
+  });
+});
+
+describe('updateBaseline', () => {
+  it('seeds from the first night', () => {
+    const b = updateBaseline(null, { meanHR: 60, rmssd: 40, breathingRate: 14 });
+    expect(b).toEqual({ meanHR: 60, rmssd: 40, breathingRate: 14, nights: 1 });
+  });
+
+  it('EMA converges toward a constant input', () => {
+    let b = updateBaseline(null, { meanHR: 50, rmssd: 40, breathingRate: 14 });
+    for (let i = 0; i < 100; i++) {
+      b = updateBaseline(b, { meanHR: 60, rmssd: 40, breathingRate: 14 });
+    }
+    expect(b.meanHR).toBeCloseTo(60, 1);
+    expect(b.nights).toBe(101);
   });
 });

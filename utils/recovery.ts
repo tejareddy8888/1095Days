@@ -117,3 +117,35 @@ export function estimateBreathingRate(rr: number[]): number {
   if (durationMin <= 0) return 0;
   return cycles / durationMin;
 }
+
+export interface RecoveryBaseline {
+  meanHR: number;
+  rmssd: number;
+  breathingRate: number;
+  nights: number;
+}
+
+export interface NightlyInput {
+  meanHR: number;
+  rmssd: number;
+  breathingRate: number;
+}
+
+const BASELINE_ALPHA = 2 / (28 + 1);
+
+/** Fold one night into the rolling 28-day EMA baseline. */
+export function updateBaseline(
+  baseline: RecoveryBaseline | null,
+  nightly: NightlyInput,
+): RecoveryBaseline {
+  if (!baseline) {
+    return { ...nightly, nights: 1 };
+  }
+  const ema = (prev: number, next: number) => prev + BASELINE_ALPHA * (next - prev);
+  return {
+    meanHR: ema(baseline.meanHR, nightly.meanHR),
+    rmssd: ema(baseline.rmssd, nightly.rmssd),
+    breathingRate: ema(baseline.breathingRate, nightly.breathingRate),
+    nights: baseline.nights + 1,
+  };
+}
