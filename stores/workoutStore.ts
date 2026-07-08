@@ -14,6 +14,7 @@ import { useBLEStore } from './bleStore';
 import { startWorkoutForegroundService, stopWorkoutForegroundService } from '@/utils/notifications';
 import { saveWorkoutToHealthKit } from '@/utils/healthKit';
 import { saveTimeSeriesChunks } from '@/utils/timeSeriesCache';
+import { computeRMSSD } from '@/utils/recovery';
 import { useSyncStore, registerPullHandler } from './syncStore';
 
 interface WorkoutStore {
@@ -404,16 +405,8 @@ export const useWorkoutStore = create<WorkoutStore>()(
         }
 
         // Calculate HRV (RMSSD) from all RR intervals collected
-        let hrvRMSSD = 0;
         const allRR = readings.flatMap((r) => r.rrIntervals || []);
-        if (allRR.length > 1) {
-          let sumSquaredDiffs = 0;
-          for (let i = 1; i < allRR.length; i++) {
-            const diff = allRR[i] - allRR[i - 1];
-            sumSquaredDiffs += diff * diff;
-          }
-          hrvRMSSD = Math.sqrt(sumSquaredDiffs / (allRR.length - 1));
-        }
+        const hrvRMSSD = computeRMSSD(allRR);
 
         const finishedWorkout: Workout = {
           ...activeWorkout,
