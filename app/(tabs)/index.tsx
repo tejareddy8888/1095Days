@@ -20,6 +20,10 @@ import {
 import { DayCounter } from '@/components/ui/DayCounter';
 import { StatTile } from '@/components/ui/StatTile';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useDeepWorkStore } from '@/stores/deepWorkStore';
+import { useGoalStore } from '@/stores/goalStore';
+import { useSyncStore } from '@/stores/syncStore';
+import { deepWorkHours, goalCompletionRate } from '@/utils/metrics';
 
 const GlobalCaptureBar = React.lazy(() => import('@/components/tasks/GlobalCaptureBar').then(m => ({ default: m.GlobalCaptureBar })));
 const InboxList = React.lazy(() => import('@/components/tasks/InboxList').then(m => ({ default: m.InboxList })));
@@ -46,6 +50,10 @@ const PRECEPTS = [
  */
 export default function TodayScreen() {
   const hydrated = useSettingsStore((s) => s.hydrated);
+  const deepWorkHistory = useDeepWorkStore((s) => s.history);
+  const goals = useGoalStore((s) => s.goals);
+  const online = useSyncStore((s) => s.online);
+  const pendingCount = useSyncStore((s) => s.outbox.length);
 
   const dayIndex = 0; // TODO(phase 3): derive from identityStore.horizonStartDate
   const precept = PRECEPTS[dayIndex % PRECEPTS.length];
@@ -53,6 +61,18 @@ export default function TodayScreen() {
   if (!hydrated) {
     return <SafeAreaView style={styles.container} edges={['top']} />;
   }
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const todayDeepWorkHours = deepWorkHours(deepWorkHistory, startOfToday.getTime());
+  const goalRate = Math.round(goalCompletionRate(goals));
+
+  const syncLabel = !online
+    ? `Offline · ${pendingCount} pending`
+    : pendingCount > 0
+    ? `Syncing… ${pendingCount}`
+    : 'Synced';
+  const syncDotColor = !online ? colors.textTertiary : pendingCount > 0 ? colors.primary : colors.success;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -67,10 +87,9 @@ export default function TodayScreen() {
             <Text style={styles.wordmark}>Dokodo</Text>
             <Text style={styles.wordmarkKanji}>{kanji.wordmark}</Text>
           </View>
-          {/* TODO(phase 1): wire syncStore { online, pendingCount, lastSyncAt } */}
           <View style={styles.syncChip}>
-            <View style={styles.syncDot} />
-            <Text style={styles.syncText}>Local only</Text>
+            <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
+            <Text style={styles.syncText}>{syncLabel}</Text>
           </View>
         </View>
 
@@ -84,14 +103,10 @@ export default function TodayScreen() {
         {/* ─── Output metrics ─────────────────────────────────────── */}
         <View style={styles.statsRow}>
           <View style={styles.statCol}>
-            {/* TODO(phase 14): utils/metrics.deepWorkHoursForDate(today) */}
-            <StatTile label="Deep Work" value="—" framed style={styles.statTile} />
-            <Text style={styles.statHint}>Timer arrives Phase 12</Text>
+            <StatTile label="Deep Work" value={`${todayDeepWorkHours}h`} framed style={styles.statTile} />
           </View>
           <View style={styles.statCol}>
-            {/* TODO(phase 14): utils/metrics.goalCompletion(week) */}
-            <StatTile label="Goals" value="—" framed style={styles.statTile} />
-            <Text style={styles.statHint}>Goals arrive Phase 7</Text>
+            <StatTile label="Goals" value={`${goalRate}%`} framed style={styles.statTile} />
           </View>
         </View>
 
@@ -187,11 +202,6 @@ const styles = StyleSheet.create({
   },
   statTile: {
     ...shadows.md,
-  },
-  statHint: {
-    ...textStyles.labelSmall,
-    marginBottom: 0,
-    paddingHorizontal: spacing.xs,
   },
   sectionLabelRow: {
     flexDirection: 'row',
