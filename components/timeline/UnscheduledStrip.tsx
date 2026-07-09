@@ -8,9 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
   date: string;
+  onTaskPress?: (taskId: string) => void;
 }
 
-export const UnscheduledStrip: React.FC<Props> = React.memo(({ date }) => {
+export const UnscheduledStrip: React.FC<Props> = React.memo(({ date, onTaskPress }) => {
   const tasks = useTaskStore((s) => s.tasks);
   // Select stable reference; deriving inside the selector returns a new array
   // every snapshot and causes an infinite re-render loop.
@@ -43,7 +44,11 @@ export const UnscheduledStrip: React.FC<Props> = React.memo(({ date }) => {
               key={task.id}
               style={[styles.taskChip, isSelected && styles.selectedChip, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
               onPress={() => {
-                setSelectedTaskIdForTimeline(isSelected ? null : task.id);
+                if (onTaskPress) {
+                  onTaskPress(task.id);
+                } else {
+                  setSelectedTaskIdForTimeline(isSelected ? null : task.id);
+                }
               }}
             >
               <Text style={[styles.taskTitle, isSelected && styles.selectedTitle]}>

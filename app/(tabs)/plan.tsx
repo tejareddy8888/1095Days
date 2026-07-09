@@ -192,7 +192,13 @@ export default function PlanScreen() {
 
         {/* ─── Unscheduled strip ──────────────────────────────────── */}
         <Suspense fallback={<View style={{ height: 60 }} />}>
-          <UnscheduledStrip date={dateKey} />
+          <UnscheduledStrip 
+            date={dateKey} 
+            onTaskPress={(id) => {
+              setComposerEditId(id);
+              setComposerVisible(true);
+            }} 
+          />
         </Suspense>
 
         {/* ─── Active Goals strip ─────────────────────────────────── */}
