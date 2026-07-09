@@ -29,7 +29,7 @@ export const GlobalCaptureBar = React.memo(() => {
         blurOnSubmit={false}
       />
       {text.length > 0 && (
-        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
+        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Ionicons name="arrow-up" size={18} color={theme.colors.white} />
         </TouchableOpacity>
       )}

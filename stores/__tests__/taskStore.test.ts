@@ -4,6 +4,8 @@ import { scheduleTaskReminder, cancelTaskReminder } from '@/utils/notifications'
 jest.mock('@/utils/notifications', () => ({
   scheduleTaskReminder: jest.fn(),
   cancelTaskReminder: jest.fn(),
+  scheduleDailyGoalReminder: jest.fn(),
+  cancelDailyGoalReminder: jest.fn(),
 }));
 
 describe('taskStore', () => {

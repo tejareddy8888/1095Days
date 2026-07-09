@@ -5,7 +5,8 @@ import { Task, TaskStatus } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
 import { generateId } from '@/utils/ids';
 import { applyLwwUpdate } from '@/utils/storeHelpers';
-import { scheduleTaskReminder, cancelTaskReminder } from '@/utils/notifications';
+import { scheduleTaskReminder, cancelTaskReminder, scheduleDailyGoalReminder, cancelDailyGoalReminder } from '@/utils/notifications';
+import { evaluateDailyGoals } from '@/utils/goalEvaluator';
 
 interface TaskStore {
   tasks: Task[];
@@ -17,6 +18,7 @@ interface TaskStore {
   dropTask: (id: string) => void;
   setHydrated: () => void;
   initializeSync: () => void;
+  checkDailyGoals: () => void;
 }
 
 export const useTaskStore = create<TaskStore>()(
@@ -46,6 +48,7 @@ export const useTaskStore = create<TaskStore>()(
           scheduleTaskReminder(newTask);
         }
         
+        get().checkDailyGoals();
         return id;
       },
 
@@ -78,6 +81,7 @@ export const useTaskStore = create<TaskStore>()(
           }
           return { tasks };
         });
+        get().checkDailyGoals();
       },
 
       completeTask: (id) => {
@@ -96,6 +100,7 @@ export const useTaskStore = create<TaskStore>()(
           }
           return { tasks };
         });
+        get().checkDailyGoals();
       },
 
       dropTask: (id) => {
@@ -114,6 +119,18 @@ export const useTaskStore = create<TaskStore>()(
           }
           return { tasks };
         });
+        get().checkDailyGoals();
+      },
+
+      checkDailyGoals: () => {
+        // Use timeout to allow state to settle
+        setTimeout(() => {
+          if (evaluateDailyGoals()) {
+            cancelDailyGoalReminder();
+          } else {
+            scheduleDailyGoalReminder();
+          }
+        }, 100);
       },
 
       setHydrated: () => set({ hydrated: true }),

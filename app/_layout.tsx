@@ -28,6 +28,7 @@ import { useBLEStore } from '@/stores/bleStore';
 import { useSyncStore } from '@/stores/syncStore';
 import '@/stores/identityStore'; // registers the profiles pull handler
 import { setupNotifications, scheduleGovernanceReminder } from '@/utils/notifications';
+import { evaluateDailyStreak } from '@/utils/streakEngine';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -114,6 +115,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded && hydrated) {
       SplashScreen.hideAsync().catch(() => {});
+      evaluateDailyStreak();
     }
   }, [fontsLoaded, hydrated]);
 

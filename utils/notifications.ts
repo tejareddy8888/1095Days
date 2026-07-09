@@ -203,6 +203,67 @@ export async function cancelGovernanceReminder() {
   }
 }
 
+export async function scheduleDailyGoalReminder() {
+  if (Platform.OS === 'web') return;
+
+  try {
+    const { evaluateDailyGoals } = await import('@/utils/goalEvaluator');
+    
+    // We can evaluate it now, but for a recurring trigger, Notifee triggers at the specified time unconditionally.
+    // So we'll schedule a recurring 8 PM trigger. 
+    // Wait, if it fires unconditionally, we need to handle the action in a background event to check if we should actually show the notification.
+    // Unfortunately, local trigger notifications always display. A common workaround is to schedule it every day at 8 PM, 
+    // and whenever tasks change, if `evaluateDailyGoals()` is true, we `cancelDailyGoalReminder()`.
+    // If it's false, we `scheduleDailyGoalReminder()`.
+
+    const date = new Date();
+    date.setHours(20, 0, 0, 0); // 8 PM
+
+    if (date.getTime() <= Date.now()) {
+      date.setDate(date.getDate() + 1);
+    }
+
+    await notifee.createChannel({
+      id: REMINDER_CHANNEL_ID,
+      name: 'Daily Reminders',
+      importance: AndroidImportance.HIGH,
+    });
+
+    const trigger: TimestampTrigger = {
+      type: TriggerType.TIMESTAMP,
+      timestamp: date.getTime(),
+      repeatFrequency: RepeatFrequency.DAILY,
+      alarmManager: true,
+    };
+
+    await notifee.createTriggerNotification(
+      {
+        id: 'daily-goal-reminder',
+        title: 'Daily Goals Check-in',
+        body: 'You have unfinished daily goals. Time to crush them!',
+        android: {
+          channelId: REMINDER_CHANNEL_ID,
+          pressAction: {
+            id: 'default',
+          },
+        },
+      },
+      trigger,
+    );
+  } catch (error) {
+    console.error('Failed to schedule daily goal reminder:', error);
+  }
+}
+
+export async function cancelDailyGoalReminder() {
+  if (Platform.OS === 'web') return;
+  try {
+    await notifee.cancelNotification('daily-goal-reminder');
+  } catch (error) {
+    console.error('Failed to cancel daily goal reminder:', error);
+  }
+}
+
 export async function startWorkoutForegroundService(
   workoutName: string, 
   heartRate?: number, 

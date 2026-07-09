@@ -36,7 +36,7 @@ const GoalEditorInner = ({ goalId, onClose, visible = true }: Props) => {
       setPillarId(goal.pillarId);
     } else {
       setTitle('');
-      setScope('monthly');
+      setScope('daily');
       
       // Simple default dates for now
       const now = new Date();
@@ -123,16 +123,22 @@ const GoalEditorInner = ({ goalId, onClose, visible = true }: Props) => {
             <Text style={styles.label}>Scope</Text>
             <View style={styles.scopeContainer}>
               <TouchableOpacity
-                style={[styles.scopeBtn, scope === 'monthly' && styles.scopeBtnActive]}
-                onPress={() => setScope('monthly')}
+                style={[styles.scopeBtn, scope === 'daily' && styles.scopeBtnActive]}
+                onPress={() => setScope('daily')}
               >
-                <Text style={[styles.scopeText, scope === 'monthly' && styles.scopeTextActive]}>Monthly</Text>
+                <Text style={[styles.scopeText, scope === 'daily' && styles.scopeTextActive]}>Daily</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.scopeBtn, scope === 'weekly' && styles.scopeBtnActive]}
                 onPress={() => setScope('weekly')}
               >
                 <Text style={[styles.scopeText, scope === 'weekly' && styles.scopeTextActive]}>Weekly</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.scopeBtn, scope === 'monthly' && styles.scopeBtnActive]}
+                onPress={() => setScope('monthly')}
+              >
+                <Text style={[styles.scopeText, scope === 'monthly' && styles.scopeTextActive]}>Monthly</Text>
               </TouchableOpacity>
             </View>
 

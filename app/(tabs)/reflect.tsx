@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,9 @@ const JournalComposer = React.lazy(() =>
 const JournalHistory = React.lazy(() =>
   import('@/components/journal/JournalHistory').then((m) => ({ default: m.JournalHistory })),
 );
+const EndOfDayReview = React.lazy(() =>
+  import('@/components/reflect/EndOfDayReview').then((m) => ({ default: m.EndOfDayReview })),
+);
 
 /** Reflect tab — evening reflection entry flow + shadow journal history. */
 export default function ReflectScreen() {
@@ -23,11 +26,15 @@ export default function ReflectScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView 
+        style={{ flex: 1 }} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <View style={styles.header}>
           <Text style={styles.title}>Reflect</Text>
           <Text style={styles.titleKanji}>{kanji.reflect}</Text>
@@ -43,6 +50,10 @@ export default function ReflectScreen() {
           <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
         </Pressable>
 
+        <Suspense fallback={<View style={{ height: 200 }} />}>
+          <EndOfDayReview />
+        </Suspense>
+
         <Suspense fallback={<View style={{ height: 260 }} />}>
           <JournalComposer />
         </Suspense>
@@ -50,7 +61,8 @@ export default function ReflectScreen() {
         <Suspense fallback={null}>
           <JournalHistory />
         </Suspense>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

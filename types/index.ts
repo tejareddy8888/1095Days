@@ -322,7 +322,7 @@ export interface Task {
   droppedAt?: number;
 }
 
-export type GoalScope = 'monthly' | 'weekly';
+export type GoalScope = 'daily' | 'monthly' | 'weekly';
 export type GoalStatus = 'active' | 'done' | 'dropped';
 
 export interface Goal {

@@ -4,6 +4,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { useTimelineStore } from '@/stores/timelineStore';
 import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing } from '@/constants/theme';
+import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
   date: string;
@@ -40,7 +41,7 @@ export const UnscheduledStrip: React.FC<Props> = React.memo(({ date }) => {
           return (
             <Pressable
               key={task.id}
-              style={[styles.taskChip, isSelected && styles.selectedChip]}
+              style={[styles.taskChip, isSelected && styles.selectedChip, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}
               onPress={() => {
                 setSelectedTaskIdForTimeline(isSelected ? null : task.id);
               }}
@@ -48,6 +49,7 @@ export const UnscheduledStrip: React.FC<Props> = React.memo(({ date }) => {
               <Text style={[styles.taskTitle, isSelected && styles.selectedTitle]}>
                 {task.title}
               </Text>
+              {task.goalId && <Ionicons name="flag" size={12} color={isSelected ? colors.primary : colors.textSecondary} />}
             </Pressable>
           );
         })}

@@ -86,9 +86,9 @@ export default function GovernanceScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.closeBtn} testID="governance-close">
+        <Pressable onPress={() => router.back()} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="governance-close">
           <Ionicons name="close" size={24} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.dots}>

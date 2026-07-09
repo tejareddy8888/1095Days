@@ -55,6 +55,10 @@ describe('Tasks Components', () => {
         return selector({ captures });
       });
 
+      (useTaskStore as unknown as jest.Mock).mockImplementation((selector) => {
+        return selector({ tasks: [] });
+      });
+
       const { getByText } = render(<InboxList />);
       
       expect(getByText('Inbox (2)')).toBeTruthy();
@@ -101,6 +105,7 @@ describe('Tasks Components', () => {
       expect(createTaskMock).toHaveBeenCalledWith({
         title: 'Captured task',
         notes: 'Some notes',
+        goalId: null,
         scheduledDate: '2026-07-08',
         estimateMin: 45,
         reminderAt: 1718000000000,

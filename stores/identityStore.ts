@@ -9,12 +9,17 @@ interface IdentityStore {
   northStar: NorthStar | null;
   updatedAt: number; // epoch ms of last local mutation — drives LWW
   hydrated: boolean;
+  
+  currentStreak: number;
+  streakWarningCount: number;
+  lastEvaluatedDate: string | null;
 
   setNorthStar: (ns: NorthStar) => void;
   applyRemote: (ns: NorthStar | null, remoteUpdatedAt: number) => void;
   initializeNorthStar: () => void;
   updateStrategyStatement: (stmt: string) => void;
   updatePillars: (pillars: Pillar[]) => void;
+  updateStreak: (streak: number, warnings: number, date: string) => void;
   setHydrated: () => void;
 }
 
@@ -24,6 +29,9 @@ export const useIdentityStore = create<IdentityStore>()(
       northStar: null,
       updatedAt: 0,
       hydrated: false,
+      currentStreak: 0,
+      streakWarningCount: 0,
+      lastEvaluatedDate: null,
 
       setNorthStar: (ns) => {
         const updatedAt = Date.now();
@@ -59,6 +67,10 @@ export const useIdentityStore = create<IdentityStore>()(
       updatePillars: (pillars) => {
         const ns = get().northStar;
         if (ns) get().setNorthStar({ ...ns, pillars });
+      },
+
+      updateStreak: (currentStreak, streakWarningCount, lastEvaluatedDate) => {
+        set({ currentStreak, streakWarningCount, lastEvaluatedDate });
       },
 
       setHydrated: () => set({ hydrated: true }),

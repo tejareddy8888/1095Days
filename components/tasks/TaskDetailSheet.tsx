@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, KeyboardAvo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTaskStore } from '@/stores/taskStore';
 import { useCaptureStore } from '@/stores/captureStore';
+import { useGoalStore } from '@/stores/goalStore';
 import theme from '@/constants/theme';
 import { CaptureItem } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,13 +17,15 @@ interface Props {
 }
 
 const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Props) => {
-  const task = useTaskStore((state) => state.tasks.find((t) => t.id === taskId));
+  const task = useTaskStore((state) => state.tasks).find((t) => t.id === taskId);
   const createTask = useTaskStore((state) => state.createTask);
   const updateTask = useTaskStore((state) => state.updateTask);
   const markProcessed = useCaptureStore((state) => state.markProcessed);
+  const activeGoals = useGoalStore((state) => state.goals).filter(g => g.status === 'active');
 
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+  const [goalId, setGoalId] = useState<string | null>(null);
   const [scheduledDate, setScheduledDate] = useState('');
   const [estimateMin, setEstimateMin] = useState('');
   const [reminderAt, setReminderAt] = useState('');
@@ -38,6 +41,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setIsProcessMode(false);
         setTitle(task.title);
         setNotes(task.notes || '');
+        setGoalId(task.goalId || null);
         setScheduledDate(task.scheduledDate || '');
         setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
         setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
@@ -45,6 +49,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setIsProcessMode(true);
         setTitle(capture.text);
         setNotes('');
+        setGoalId(null);
         setScheduledDate('');
         setEstimateMin('');
         setReminderAt('');
@@ -52,6 +57,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setIsProcessMode(false);
         setTitle('');
         setNotes('');
+        setGoalId(null);
         setScheduledDate('');
         setEstimateMin('');
         setReminderAt('');
@@ -84,6 +90,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       finalTaskId = createTask({
         title: title.trim(),
         notes: notes.trim() || null,
+        goalId: goalId,
         scheduledDate: scheduledDate.trim() || null,
         estimateMin: parsedEstimate,
         reminderAt: parsedReminder,
@@ -95,6 +102,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
       updateTask(taskId, {
         title: title.trim(),
         notes: notes.trim() || null,
+        goalId: goalId,
         scheduledDate: scheduledDate.trim() || null,
         estimateMin: parsedEstimate,
         reminderAt: parsedReminder,
@@ -139,6 +147,29 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
               multiline
               numberOfLines={4}
             />
+
+            {activeGoals.length > 0 && (
+              <>
+                <Text style={styles.label}>Goal</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipContent}>
+                  <TouchableOpacity
+                    style={[styles.chip, goalId === null && styles.chipSelected]}
+                    onPress={() => setGoalId(null)}
+                  >
+                    <Text style={[styles.chipText, goalId === null && styles.chipTextSelected]}>None</Text>
+                  </TouchableOpacity>
+                  {activeGoals.map(goal => (
+                    <TouchableOpacity
+                      key={goal.id}
+                      style={[styles.chip, goalId === goal.id && styles.chipSelected]}
+                      onPress={() => setGoalId(goal.id)}
+                    >
+                      <Text style={[styles.chipText, goalId === goal.id && styles.chipTextSelected]}>{goal.title}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
 
             <Text style={styles.label}>Scheduled Date (YYYY-MM-DD)</Text>
             <TextInput
@@ -234,6 +265,32 @@ const styles = StyleSheet.create({
   textArea: {
     minHeight: 100,
     textAlignVertical: 'top',
+  },
+  chipScroll: {
+    marginBottom: theme.spacing.lg,
+  },
+  chipContent: {
+    gap: theme.spacing.sm,
+  },
+  chip: {
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.backgroundTertiary,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  chipSelected: {
+    backgroundColor: theme.colors.primaryMuted,
+    borderColor: theme.colors.primary,
+  },
+  chipText: {
+    ...theme.textStyles.bodySmall,
+    color: theme.colors.textSecondary,
+  },
+  chipTextSelected: {
+    color: theme.colors.primary,
+    fontWeight: 'bold',
   },
   footer: {
     padding: theme.spacing.lg,

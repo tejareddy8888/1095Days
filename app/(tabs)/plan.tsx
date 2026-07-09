@@ -24,6 +24,11 @@ const UnscheduledStrip = React.lazy(() =>
     default: m.UnscheduledStrip,
   })),
 );
+const ActiveGoalsStrip = React.lazy(() =>
+  import('@/components/goal/ActiveGoalsStrip').then((m) => ({
+    default: m.ActiveGoalsStrip,
+  })),
+);
 const TimeBlockTimeline = React.lazy(() =>
   import('@/components/timeline/TimeBlockTimeline').then((m) => ({
     default: m.TimeBlockTimeline,
@@ -128,6 +133,11 @@ export default function PlanScreen() {
         {/* ─── Unscheduled strip ──────────────────────────────────── */}
         <Suspense fallback={<View style={{ height: 60 }} />}>
           <UnscheduledStrip date={dateKey} />
+        </Suspense>
+
+        {/* ─── Active Goals strip ─────────────────────────────────── */}
+        <Suspense fallback={<View style={{ height: 100 }} />}>
+          <ActiveGoalsStrip />
         </Suspense>
 
         {/* ─── Time block timeline ────────────────────────────────── */}

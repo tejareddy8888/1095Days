@@ -6,6 +6,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing, typography } from '@/constants/theme';
 import { TimeBlock } from '@/types';
+import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
   date: string;
@@ -82,9 +83,12 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
             >
               <Text style={styles.blockLabel}>{block.label}</Text>
               {blockTasks.map((t, idx) => (
-                <Text key={t?.id || idx} style={styles.blockTask} numberOfLines={1}>
-                  • {t?.title}
-                </Text>
+                <View key={t?.id || idx} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                  <Text style={styles.blockTask} numberOfLines={1}>
+                    • {t?.title}
+                  </Text>
+                  {t?.goalId && <Ionicons name="flag" size={10} color={colors.primary} style={{ marginLeft: 4 }} />}
+                </View>
               ))}
             </Pressable>
           );
