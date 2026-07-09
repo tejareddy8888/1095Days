@@ -75,7 +75,7 @@ export const EndOfDayReview = React.memo(() => {
         </View>
       ) : (
         <View style={styles.reflectionContainer}>
-          <Text style={styles.label}>Why wasn't this completed?</Text>
+          <Text style={styles.label}>Why wasn&rsquo;t this completed?</Text>
           <TextInput
             style={styles.input}
             value={reflectionText}

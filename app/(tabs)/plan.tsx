@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useCallback } from 'react';
+import React, { Suspense, useState, useCallback, useRef } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,8 @@ import {
   typography,
 } from '@/constants/theme';
 import { toLocalDateKey } from '@/utils/date';
-import { useTimelineStore } from '@/stores/timelineStore';
+import { TimeBlock } from '@/types';
+import { BlockEditorSheet } from '@/components/timeline/BlockEditorSheet';
 
 const ProtocolApplier = React.lazy(() =>
   import('@/components/timeline/ProtocolApplier').then((m) => ({
@@ -41,7 +42,11 @@ const TimeBlockTimeline = React.lazy(() =>
  */
 export default function PlanScreen() {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const createBlock = useTimelineStore((s) => s.createBlock);
+  const [focusMinute, setFocusMinute] = useState<number | null>(null);
+  const [editorVisible, setEditorVisible] = useState(false);
+  const [editorStartMin, setEditorStartMin] = useState(0);
+  const [editingBlock, setEditingBlock] = useState<TimeBlock | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
   const dateKey = toLocalDateKey(selectedDate);
 
@@ -75,18 +80,35 @@ export default function PlanScreen() {
 
   const isToday = dateKey === toLocalDateKey(new Date());
 
-  // ── FAB handler ───────────────────────────────────────────────
+  // ── Block editor ──────────────────────────────────────────────
+  const openEditorForNew = useCallback((startMin: number) => {
+    setEditingBlock(null);
+    setEditorStartMin(startMin);
+    setEditorVisible(true);
+  }, []);
+
+  // FAB → new block starting at the current hour.
   const handleAddBlock = useCallback(() => {
-    const now = new Date();
-    const currentHour = now.getHours();
-    const startMin = currentHour * 60;
-    const endMin = startMin + 60;
-    createBlock(dateKey, startMin, endMin, 'New Block', 'shallow');
-  }, [dateKey, createBlock]);
+    openEditorForNew(new Date().getHours() * 60);
+  }, [openEditorForNew]);
+
+  // Long-press a block → edit it.
+  const handleBlockLongPress = useCallback((block: TimeBlock) => {
+    setEditingBlock(block);
+    setEditorStartMin(block.startMin);
+    setEditorVisible(true);
+  }, []);
+
+  // After save, bring the timeline on screen and scroll to the block.
+  const handleSaved = useCallback((startMin: number) => {
+    setFocusMinute(startMin);
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, []);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -147,14 +169,34 @@ export default function PlanScreen() {
         </View>
 
         <Suspense fallback={<View style={{ height: 350 }} />}>
-          <TimeBlockTimeline date={dateKey} />
+          <TimeBlockTimeline
+            date={dateKey}
+            focusMinute={focusMinute}
+            onSlotPress={openEditorForNew}
+            onBlockLongPress={handleBlockLongPress}
+          />
         </Suspense>
       </ScrollView>
 
       {/* ─── FAB: Add Block ───────────────────────────────────────── */}
-      <Pressable style={styles.fab} onPress={handleAddBlock}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add time block"
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={handleAddBlock}
+      >
         <Ionicons name="add" size={28} color={colors.textInverse} />
       </Pressable>
+
+      {/* ─── Block editor sheet ───────────────────────────────────── */}
+      <BlockEditorSheet
+        visible={editorVisible}
+        date={dateKey}
+        initialStartMin={editorStartMin}
+        block={editingBlock}
+        onClose={() => setEditorVisible(false)}
+        onSaved={handleSaved}
+      />
     </SafeAreaView>
   );
 }
@@ -246,5 +288,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadows.lg,
+  },
+  fabPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.96 }],
   },
 });

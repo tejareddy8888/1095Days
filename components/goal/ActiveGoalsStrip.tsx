@@ -25,7 +25,10 @@ export const ActiveGoalsStrip = React.memo(() => {
           return (
             <Pressable
               key={goal.id}
-              style={styles.goalCard}
+              accessibilityRole="button"
+              accessibilityLabel={`Goal ${goal.title}, ${completedTasks.length} of ${linkedTasks.length} tasks done`}
+              style={({ pressed }) => [styles.goalCard, pressed && styles.goalCardPressed]}
+              onPress={() => router.push('/(tabs)/goals')}
             >
               <Text style={styles.goalTitle} numberOfLines={1}>{goal.title}</Text>
               <View style={styles.progressRow}>
@@ -50,10 +53,8 @@ const styles = StyleSheet.create({
   headerText: {
     ...textStyles.label,
     marginBottom: spacing.xs,
-    paddingHorizontal: spacing.xl,
   },
   scrollContent: {
-    paddingHorizontal: spacing.xl,
     gap: spacing.md,
   },
   goalCard: {
@@ -63,6 +64,9 @@ const styles = StyleSheet.create({
     width: 200,
     borderWidth: 1,
     borderColor: colors.borderLight,
+  },
+  goalCardPressed: {
+    opacity: 0.7,
   },
   goalTitle: {
     ...textStyles.body,

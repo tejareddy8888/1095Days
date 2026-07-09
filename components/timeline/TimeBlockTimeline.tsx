@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useTimelineStore } from '@/stores/timelineStore';
@@ -10,12 +10,23 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface Props {
   date: string;
+  /** Minute-of-day to scroll into view (e.g. a freshly created block). */
+  focusMinute?: number | null;
+  /** Tap on an empty slot — receives the tapped minute-of-day. */
+  onSlotPress?: (minute: number) => void;
+  /** Long-press on a block (e.g. to edit it). */
+  onBlockLongPress?: (block: TimeBlock) => void;
 }
 
 const HOUR_HEIGHT = 60;
+const TIMELINE_HEIGHT = 24 * HOUR_HEIGHT;
+const VIEWPORT_HEIGHT = 350;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
-export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
+const offsetForMinute = (minute: number) =>
+  Math.max(0, Math.min((minute / 60) * HOUR_HEIGHT - HOUR_HEIGHT, TIMELINE_HEIGHT - VIEWPORT_HEIGHT));
+
+export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinute, onSlotPress, onBlockLongPress }) => {
   // Select stable reference; deriving inside the selector returns a new array
   // every snapshot and causes an infinite re-render loop.
   const allBlocks = useTimelineStore((s) => s.blocks);
@@ -23,6 +34,23 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
   const updateBlock = useTimelineStore((s) => s.updateBlock);
   const tasks = useTaskStore((s) => s.tasks);
   const { selectedTaskIdForTimeline, setSelectedTaskIdForTimeline } = useUIStore();
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Open at "now" instead of 00:00 so the day's active hours are visible;
+  // scroll to a freshly created block when focusMinute changes.
+  useEffect(() => {
+    const minute = focusMinute ?? new Date().getHours() * 60;
+    scrollRef.current?.scrollTo({ y: offsetForMinute(minute), animated: focusMinute != null });
+  }, [focusMinute]);
+
+  // Tap an empty slot → report the tapped hour so the parent can open the editor.
+  const handleSlotPress = useCallback(
+    (e: { nativeEvent: { locationY: number } }) => {
+      const hour = Math.min(23, Math.floor(e.nativeEvent.locationY / HOUR_HEIGHT));
+      onSlotPress?.(hour * 60);
+    },
+    [onSlotPress],
+  );
 
   const handleBlockPress = useCallback((block: TimeBlock) => {
     if (selectedTaskIdForTimeline) {
@@ -38,14 +66,13 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
     }
   }, [selectedTaskIdForTimeline, updateBlock, setSelectedTaskIdForTimeline]);
 
-  // If there are no blocks, we can just show a placeholder or let them be created
-  // The brief doesn't specify how to create blocks here, maybe they are created elsewhere or we just show the timeline grid.
-
   return (
     <View style={styles.container}>
-      <ScrollView 
+      <ScrollView
+        ref={scrollRef}
+        nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ height: 24 * HOUR_HEIGHT }}
+        contentContainerStyle={{ height: TIMELINE_HEIGHT }}
       >
         {/* Render background lines for hours */}
         {HOURS.map((hour) => (
@@ -56,6 +83,15 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
             <View style={styles.hourLine} />
           </View>
         ))}
+
+        {/* Tap an empty slot to add a block at that hour (blocks sit on top) */}
+        {onSlotPress ? (
+          <Pressable
+            accessibilityLabel="Add block at tapped hour"
+            style={styles.slotPressLayer}
+            onPress={handleSlotPress}
+          />
+        ) : null}
 
         {/* Render Blocks */}
         {blocks.map((block) => {
@@ -71,6 +107,7 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
             <Pressable
               key={block.id}
               onPress={() => handleBlockPress(block)}
+              onLongPress={onBlockLongPress ? () => onBlockLongPress(block) : undefined}
               style={[
                 styles.block,
                 { top, height },
@@ -105,7 +142,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.borderLight,
-    height: 350, // Fixed height to scroll within
+    height: VIEWPORT_HEIGHT, // Fixed height to scroll within
+  },
+  slotPressLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: TIMELINE_HEIGHT,
   },
   hourLineContainer: {
     position: 'absolute',

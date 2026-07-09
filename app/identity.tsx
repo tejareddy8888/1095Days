@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
-import { Stack } from 'expo-router';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  Pressable,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useIdentityStore } from '@/stores/identityStore';
 import { colors, typography } from '@/constants/theme';
 
@@ -29,42 +40,81 @@ export default function IdentityScreen() {
   const daysRemaining = Math.max(0, northStar.horizonDays - daysElapsed);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <Stack.Screen options={{ title: 'North Star', presentation: 'modal' }} />
-      
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>1095-Day Horizon</Text>
-        <Text style={styles.countdown}>{daysRemaining} Days Remaining</Text>
+
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>North Star</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={() => router.back()}
+          style={styles.closeBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="close" size={24} color={colors.textSecondary} />
+        </Pressable>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Strategy Statement</Text>
-        <TextInput
-          style={styles.input}
-          multiline
-          placeholder="What is your strategy?"
-          placeholderTextColor={colors.textTertiary}
-          value={strategy}
-          onChangeText={setStrategy}
-          onBlur={handleStrategyBlur}
-        />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Dokkōdō (21 Precepts)</Text>
-        {northStar.codeOfConduct.map((precept) => (
-          <View key={precept.id} style={styles.preceptRow}>
-            <Text style={styles.preceptNumber}>{precept.order}.</Text>
-            <Text style={styles.preceptText}>{precept.text}</Text>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>1095-Day Horizon</Text>
+            <Text style={styles.countdown}>{daysRemaining} Days Remaining</Text>
           </View>
-        ))}
-      </View>
-    </ScrollView>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Strategy Statement</Text>
+            <TextInput
+              style={styles.input}
+              multiline
+              placeholder="What is your strategy?"
+              placeholderTextColor={colors.textTertiary}
+              value={strategy}
+              onChangeText={setStrategy}
+              onBlur={handleStrategyBlur}
+            />
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Dokkōdō (21 Precepts)</Text>
+            {northStar.codeOfConduct.map((precept) => (
+              <View key={precept.id} style={styles.preceptRow}>
+                <Text style={styles.preceptNumber}>{precept.order}.</Text>
+                <Text style={styles.preceptText}>{precept.text}</Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  headerTitle: { fontFamily: typography.fontFamily.semibold, fontSize: 20, color: colors.textPrimary },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.backgroundTertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   content: { padding: 20, paddingBottom: 60 },
   section: { marginBottom: 30 },
   sectionTitle: { fontFamily: typography.fontFamily.semibold, fontSize: 18, color: colors.textPrimary, marginBottom: 10 },

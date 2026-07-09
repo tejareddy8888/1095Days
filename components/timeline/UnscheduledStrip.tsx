@@ -65,10 +65,8 @@ const styles = StyleSheet.create({
   headerText: {
     ...textStyles.label,
     marginBottom: spacing.xs,
-    paddingHorizontal: spacing.xl,
   },
   scrollContent: {
-    paddingHorizontal: spacing.xl,
     gap: spacing.sm,
   },
   taskChip: {
