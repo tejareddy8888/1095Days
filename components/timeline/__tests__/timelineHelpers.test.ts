@@ -1,4 +1,4 @@
-import { computeGaps, formatDuration, formatTimeRange } from '../timelineHelpers';
+import { computeGaps, formatDuration, formatTimeRange, nowLineTop } from '../timelineHelpers';
 import { TimeBlock } from '@/types';
 
 describe('timelineHelpers', () => {
@@ -50,6 +50,18 @@ describe('timelineHelpers', () => {
   describe('formatTimeRange', () => {
     it('formats time range nicely', () => {
       expect(formatTimeRange(585, 630)).toBe('09:45 – 10:30');
+    });
+  });
+  describe('nowLineTop', () => {
+    it('calculates the correct vertical offset', () => {
+      expect(nowLineTop(0)).toBe(0);
+      expect(nowLineTop(60)).toBe(60);
+      expect(nowLineTop(90)).toBe(90);
+      expect(nowLineTop(1440)).toBe(1440);
+    });
+    it('supports custom hourHeight', () => {
+      expect(nowLineTop(60, 100)).toBe(100);
+      expect(nowLineTop(90, 100)).toBe(150);
     });
   });
 });

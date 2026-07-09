@@ -8,7 +8,8 @@ import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing, typography } from '@/constants/theme';
 import { TimeBlock } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { computeGaps, formatDuration, formatTimeRange } from './timelineHelpers';
+import { toLocalDateKey } from '@/utils/date';
+import { computeGaps, formatDuration, formatTimeRange, nowLineTop } from './timelineHelpers';
 
 interface Props {
   date: string;
@@ -23,7 +24,7 @@ const VIEWPORT_HEIGHT = 350;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 const offsetForMinute = (minute: number) =>
-  Math.max(0, Math.min((minute / 60) * HOUR_HEIGHT - HOUR_HEIGHT, TIMELINE_HEIGHT - VIEWPORT_HEIGHT));
+  Math.max(0, Math.min(nowLineTop(minute) - HOUR_HEIGHT, TIMELINE_HEIGHT - VIEWPORT_HEIGHT));
 
 const getTypeIcon = (type: string): keyof typeof Ionicons.glyphMap => {
   switch (type) {
@@ -62,6 +63,24 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
   const { selectedTaskIdForTimeline, setSelectedTaskIdForTimeline } = useUIStore();
   const scrollRef = useRef<ScrollView>(null);
 
+  const isToday = date === toLocalDateKey(new Date());
+
+  const [currentMinute, setCurrentMinute] = React.useState(() => {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  });
+
+  useEffect(() => {
+    if (!isToday) return;
+    const now = new Date();
+    setCurrentMinute(now.getHours() * 60 + now.getMinutes());
+    const interval = setInterval(() => {
+      const d = new Date();
+      setCurrentMinute(d.getHours() * 60 + d.getMinutes());
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [isToday]);
+
   useEffect(() => {
     fetchCalendarEvents(date);
   }, [date, fetchCalendarEvents]);
@@ -88,9 +107,9 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
   const gaps = useMemo(() => computeGaps(blocks, 45), [blocks]);
 
   useEffect(() => {
-    const minute = focusMinute ?? new Date().getHours() * 60;
+    const minute = focusMinute ?? (isToday ? new Date().getHours() * 60 + new Date().getMinutes() : new Date().getHours() * 60);
     scrollRef.current?.scrollTo({ y: offsetForMinute(minute), animated: focusMinute != null });
-  }, [focusMinute]);
+  }, [focusMinute, isToday]);
 
   const handleSlotPress = useCallback(
     (e: { nativeEvent: { locationY: number } }) => {
@@ -140,6 +159,16 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
             <View style={styles.hourLine} />
           </View>
         ))}
+
+        {isToday && (
+          <View style={[styles.nowLineContainer, { top: nowLineTop(currentMinute) }]} pointerEvents="none">
+            <Text style={styles.nowText}>
+              {Math.floor(currentMinute / 60).toString().padStart(2, '0')}:{(currentMinute % 60).toString().padStart(2, '0')}
+            </Text>
+            <View style={styles.nowDot} />
+            <View style={styles.nowLine} />
+          </View>
+        )}
 
         {onSlotPress ? (
           <Pressable
@@ -362,6 +391,38 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  nowLineContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 1,
+    marginTop: -4,
+  },
+  nowText: {
+    fontFamily: typography.fontFamily.mono,
+    fontSize: 10,
+    fontWeight: 'bold',
+    color: colors.live || colors.primary,
+    width: 40,
+    marginLeft: spacing.sm,
+  },
+  nowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.live || colors.primary,
+    position: 'absolute',
+    left: 58,
+  },
+  nowLine: {
+    position: 'absolute',
+    left: 62,
+    right: 0,
+    height: 2,
+    backgroundColor: colors.live || colors.primary,
   },
 });
 

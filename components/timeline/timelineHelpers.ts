@@ -45,3 +45,7 @@ export function formatTimeRange(startMin: number, endMin: number): string {
   };
   return formatTime(startMin) + ' – ' + formatTime(endMin);
 }
+
+export function nowLineTop(minuteOfDay: number, hourHeight: number = 60): number {
+  return (minuteOfDay / 60) * hourHeight;
+}
