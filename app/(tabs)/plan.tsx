@@ -13,6 +13,7 @@ import {
 } from '@/constants/theme';
 import { toLocalDateKey } from '@/utils/date';
 import { TimeBlock } from '@/types';
+import { WeekRibbon } from '@/components/timeline/WeekRibbon';
 import { BlockEditorSheet } from '@/components/timeline/BlockEditorSheet';
 import { useTaskStore } from '@/stores/taskStore';
 
@@ -66,35 +67,6 @@ export default function PlanScreen() {
   const allDayTasks = useTaskStore((s) =>
     s.tasks.filter((t) => t.scheduledDate === dateKey && t.allDay && t.status !== 'dropped')
   );
-
-  // ── Date navigation ────────────────────────────────────────────
-  const goBack = useCallback(() => {
-    setSelectedDate((prev) => {
-      const d = new Date(prev);
-      d.setDate(d.getDate() - 1);
-      return d;
-    });
-  }, []);
-
-  const goForward = useCallback(() => {
-    setSelectedDate((prev) => {
-      const d = new Date(prev);
-      d.setDate(d.getDate() + 1);
-      return d;
-    });
-  }, []);
-
-  const goToday = useCallback(() => {
-    setSelectedDate(new Date());
-  }, []);
-
-  // ── Display date like "Mon, Jul 7" ────────────────────────────
-  const displayDate = selectedDate.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-
   const isToday = dateKey === toLocalDateKey(new Date());
 
   const generateRecurringTasks = useTaskStore(s => s.generateRecurringTasks);
@@ -160,30 +132,7 @@ export default function PlanScreen() {
         </View>
 
         {/* ─── Date navigation ────────────────────────────────────── */}
-        <View style={styles.dateNav}>
-          <Pressable onPress={goBack} hitSlop={12} style={styles.navArrow}>
-            <Ionicons
-              name="chevron-back"
-              size={22}
-              color={colors.textSecondary}
-            />
-          </Pressable>
-
-          <Pressable onPress={goToday}>
-            <Text style={styles.dateText}>{displayDate}</Text>
-            {!isToday && (
-              <Text style={styles.todayHint}>Tap for today</Text>
-            )}
-          </Pressable>
-
-          <Pressable onPress={goForward} hitSlop={12} style={styles.navArrow}>
-            <Ionicons
-              name="chevron-forward"
-              size={22}
-              color={colors.textSecondary}
-            />
-          </Pressable>
-        </View>
+        <WeekRibbon selectedDate={selectedDate} onSelectDate={setSelectedDate} />
 
         {/* ─── Protocol applier ───────────────────────────────────── */}
         <Suspense fallback={<View style={{ height: 40 }} />}>
