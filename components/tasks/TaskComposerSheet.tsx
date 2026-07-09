@@ -77,7 +77,6 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
   const [repeat, setRepeat] = useState<'none' | 'daily' | 'weekly' | 'monthly'>('none');
   
   const [notes, setNotes] = useState('');
-  const [showNotes, setShowNotes] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -102,7 +101,6 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
           setGoalId(task.goalId || null);
           setRepeat(task.repeat || 'none');
           setNotes(task.notes || '');
-          setShowNotes(!!task.notes);
         }
       } else {
         setTitle('');
@@ -114,7 +112,6 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
         setGoalId(null);
         setRepeat('none');
         setNotes('');
-        setShowNotes(false);
       }
     }
   }, [visible, editTaskId, date, initialStartMin]);
@@ -235,6 +232,16 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
                 autoFocus
                 returnKeyType="done"
                 maxLength={80}
+              />
+
+              <TextInput
+                style={styles.notesInputInline}
+                placeholder="Add notes (optional)..."
+                placeholderTextColor={colors.textTertiary}
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+                numberOfLines={3}
               />
 
               <View style={styles.row}>
@@ -393,24 +400,7 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
                 </ScrollView>
               </View>
 
-              {!showNotes ? (
-                <Pressable onPress={() => setShowNotes(true)} style={styles.notesTrigger} hitSlop={8}>
-                  <Text style={styles.notesTriggerText}>+ Add notes</Text>
-                </Pressable>
-              ) : (
-                <View style={styles.notesContainer}>
-                  <Text style={styles.rowLabel}>Notes</Text>
-                  <TextInput
-                    style={styles.notesInput}
-                    placeholder="Additional details..."
-                    placeholderTextColor={colors.textTertiary}
-                    value={notes}
-                    onChangeText={setNotes}
-                    multiline
-                    numberOfLines={4}
-                  />
-                </View>
-              )}
+              <View style={{ height: 16 }} />
 
               <Pressable
                 accessibilityRole="button"
@@ -574,26 +564,17 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: colors.primary,
   },
-  notesTrigger: {
-    marginBottom: spacing.lg,
-    alignItems: 'center',
-  },
-  notesTriggerText: {
-    ...textStyles.labelSmall,
-    color: colors.primary,
-  },
-  notesContainer: {
-    marginBottom: spacing.lg,
-  },
-  notesInput: {
-    backgroundColor: colors.backgroundSecondary,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
+  notesInputInline: {
     ...textStyles.body,
     color: colors.textPrimary,
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     minHeight: 80,
+    maxHeight: 120,
     textAlignVertical: 'top',
-    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
   },
   cta: {
     backgroundColor: colors.primary,
