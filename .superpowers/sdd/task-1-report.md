@@ -1,56 +1,81 @@
-# Task 1 Report: Foundation Types & Stores
+# Task 1 Report: Extract shared RMSSD (kill the duplication)
 
-## What was implemented
-1. Updated `types/index.ts` to include foundation types defined in the Dokodo V1.1 Personal OS Supabase design spec (`CaptureItem`, `Task`, `Goal`, `TimeBlock`, `Protocol`, as well as `DeepWorkSession` and `JournalEntry`).
-2. Created `stores/captureStore.ts` with an LWW sync store implementation for `CaptureItem` (addCapture, markProcessed, deleteCapture).
-3. Created `stores/taskStore.ts` with an LWW sync store implementation for `Task` (createTask, updateTask, completeTask, dropTask).
-4. Created `stores/goalStore.ts` with an LWW sync store implementation for `Goal` (createGoal, updateGoal, deleteGoal) and derived logic for progress (`getGoalProgress`).
-5. Created `stores/timelineStore.ts` with an LWW sync store implementation for `TimeBlock` and `Protocol`.
+## Files Changed
+- **Created**: `utils/recovery.ts` — new RMSSD extraction module
+- **Created**: `utils/__tests__/recovery.test.ts` — unit tests for computeRMSSD
+- **Modified**: `stores/workoutStore.ts` — refactored to use shared computeRMSSD function
 
-Each store mirrors the established architecture (`weightStore.ts` and `syncStore.ts` `enqueue` usage) for data persistence. The stores write state updates to the local Zustand object, dispatch `syncStore.getState().enqueue(table, op, id, payload)` events, and set up `registerPullHandler` listeners. 
+## Steps Completed
 
-## What was tested and test results
-- Ran `npm run typecheck` which executes `tsc --noEmit`.
-- **Result**: Output was completely clean and the check passed.
+### Step 1: Write the failing test
+✓ Created `utils/__tests__/recovery.test.ts` with two test cases:
+  - Edge case: arrays shorter than 2 elements return 0
+  - Arithmetic: [800, 820, 810, 840] yields ~21.6024
 
-## TDD Evidence
-N/A - the task didn't specify TDD beyond running the typecheck / suite.
+### Step 2: Verify test fails
+```bash
+npx jest utils/__tests__/recovery.test.ts -t computeRMSSD
+```
+**Output:** FAIL — "Cannot find module '../recovery'"
+✓ As expected, test failed before implementation
 
-## Files changed
-- Modified `types/index.ts`
-- Created `stores/captureStore.ts`
-- Created `stores/taskStore.ts`
-- Created `stores/goalStore.ts`
-- Created `stores/timelineStore.ts`
+### Step 3: Write minimal implementation
+✓ Created `utils/recovery.ts` with `computeRMSSD(rr: number[]): number` — calculates root-mean-square of successive RR-interval differences. Returns 0 for arrays < 2 elements.
 
-## Self-review findings
-- Code exactly mirrors the requested schemas in the V1.1 Dokodo spec. 
-- Followed existing YAGNI constraints: `useSyncStore` correctly queues rows.
-- No testing or compilation concerns remaining as the compiler confirmed correct types.
+### Step 4: Verify test passes
+```bash
+npx jest utils/__tests__/recovery.test.ts -t computeRMSSD
+```
+**Output:**
+```
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+Snapshots:   0 total
+Time:        0.637 s, estimated 1 s
+```
+✓ Both tests pass
 
-## Concerns
-- None.
+### Step 5: Refactor workoutStore
+✓ Added import: `import { computeRMSSD } from '@/utils/recovery';`
+✓ Replaced lines 406–416 (11-line inline RMSSD calculation) with 2-line call:
+```typescript
+const allRR = readings.flatMap((r) => r.rrIntervals || []);
+const hrvRMSSD = computeRMSSD(allRR);
+```
 
-## Subagent Fixes
-- Removed `DeepWorkSession` and `JournalEntry` from `types/index.ts` to strictly match the task brief.
-- Extracted `getGoalProgress` from `goalStore.ts` into a separate reactive `useGoalProgress` hook in `hooks/useGoalProgress.ts`.
-- Abstracted the verbose LWW merging logic into a generic `applyLwwUpdate` helper in `utils/storeHelpers.ts`.
-- Updated all pull handlers (`captureStore`, `taskStore`, `goalStore`, `timelineStore`) to use the new helper and handle a single row instead of an array of updates.
-- Updated `syncStore`'s `enqueue` method to use a generic type parameter `T`, preventing the need for double-casting `as unknown as Record<string, unknown>`.
-- Replaced manual `Math.random().toString(36)` usages with `generateId(prefix)` from `utils/ids.ts`.
-- Added test coverage in `stores/__tests__/storeHelpers.test.ts` and `stores/__tests__/useGoalProgress.test.ts`.
-
-### Test Results
-Ran `npm run test` which executed all tests including the newly added suite.
+### Step 6: Verify regression + typecheck
+```bash
+npx jest stores/__tests__/workoutStore.test.ts
+```
+**Output:**
+```
+Test Suites: 1 passed, 1 total
+Tests:       12 passed, 12 total
+Snapshots:   0 total
+Time:        0.779 s
+```
+✓ All existing workout tests pass (no regression)
 
 ```bash
-> jest stores/__tests__/storeHelpers.test.ts stores/__tests__/useGoalProgress.test.ts
-
-PASS stores/__tests__/storeHelpers.test.ts
-PASS stores/__tests__/useGoalProgress.test.ts
-
-Test Suites: 2 passed, 2 total
-Tests:       6 passed, 6 total
-Snapshots:   0 total
-Time:        1.129 s
+npm run typecheck
 ```
+**Output:** Clean, no errors
+✓ TypeScript type checking passes
+
+### Step 7: Commit
+```bash
+git add utils/recovery.ts utils/__tests__/recovery.test.ts stores/workoutStore.ts
+git commit -m "refactor(recovery): extract shared computeRMSSD from workoutStore"
+```
+**Commit hash:** `45948e1`
+✓ Commit created successfully
+
+## Summary
+- **Test Coverage**: 2 unit tests for computeRMSSD, all passing
+- **Regression**: 12 existing workout tests still pass (RMSSD calculation is byte-identical)
+- **TypeCheck**: Clean
+- **Diff Size**: 30 insertions, 9 deletions across 3 files (net 21 lines added)
+- **Code Quality**: Extracted function is well-documented with formula context
+
+## Concerns
+None. The refactoring is complete, verified, and committed.

@@ -51,7 +51,7 @@ export const useDeepWorkStore = create<DeepWorkStore>()(
         const finished: DeepWorkSession = {
           ...activeSession,
           endedAt: now,
-          durationSeconds: Math.floor((now - activeSession.startedAt) / 1000),
+          durationSeconds: Math.max(0, Math.floor((now - activeSession.startedAt) / 1000)),
           status: 'completed',
           updatedAt: now,
         };
