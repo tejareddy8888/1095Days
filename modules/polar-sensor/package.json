@@ -5,5 +5,10 @@
   "main": "index.ts",
   "peerDependencies": {
     "expo": "*"
+  },
+  "expo": {
+    "modules": [
+      "expo-module.config.json"
+    ]
   }
 }
