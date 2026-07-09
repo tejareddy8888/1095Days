@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, Modal, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { useTimelineStore } from '@/stores/timelineStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing, typography } from '@/constants/theme';
-import { TimeBlock } from '@/types';
+import { Task, TimeBlock } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { toLocalDateKey } from '@/utils/date';
 import { computeGaps, formatDuration, formatTimeRange, nowLineTop } from './timelineHelpers';
+import { ProgressSheet } from '@/components/tasks/ProgressSheet';
 
 interface Props {
   date: string;
@@ -55,7 +56,6 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
   const localBlocks = useMemo(() => allBlocks.filter((b) => b.date === date), [allBlocks, date]);
   const updateBlock = useTimelineStore((s) => s.updateBlock);
   const tasks = useTaskStore((s) => s.tasks);
-  const completeTask = useTaskStore((s) => s.updateTask);
   
   const calendarEvents = useCalendarStore((s) => s.eventsByDate[date] || []);
   const fetchCalendarEvents = useCalendarStore((s) => s.fetchEvents);
@@ -65,10 +65,13 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
 
   const isToday = date === toLocalDateKey(new Date());
 
-  const [currentMinute, setCurrentMinute] = React.useState(() => {
+  const [currentMinute, setCurrentMinute] = useState(() => {
     const now = new Date();
     return now.getHours() * 60 + now.getMinutes();
   });
+
+  const [progressTaskId, setProgressTaskId] = useState<string | null>(null);
+  const [listBlockTasks, setListBlockTasks] = useState<Task[] | null>(null);
 
   useEffect(() => {
     if (!isToday) return;
@@ -133,13 +136,14 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
     }
   }, [selectedTaskIdForTimeline, updateBlock, setSelectedTaskIdForTimeline]);
 
-  const handleCompleteTasks = useCallback((blockTasks: any[]) => {
-    blockTasks.forEach(t => {
-      if (t && t.status !== 'done') {
-        completeTask(t.id, { status: 'done', completedAt: Date.now() });
-      }
-    });
-  }, [completeTask]);
+  const handleCheckPress = useCallback((blockTasks: any[]) => {
+    const validTasks = blockTasks.filter(Boolean);
+    if (validTasks.length === 1) {
+      setProgressTaskId(validTasks[0].id);
+    } else if (validTasks.length > 1) {
+      setListBlockTasks(validTasks);
+    }
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -204,6 +208,8 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
 
           const hasTasks = blockTasks.length > 0;
           const allTasksDone = hasTasks && blockTasks.every(t => t?.status === 'done');
+          const totalProgress = hasTasks ? blockTasks.reduce((sum, t) => sum + (t?.status === 'done' ? 100 : t?.progressPct || 0), 0) / blockTasks.length : 0;
+          const isPartial = totalProgress > 0 && totalProgress < 100 && !allTasksDone;
 
           return (
             <Pressable
@@ -240,14 +246,20 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
                 {hasTasks && (
                   <Pressable 
                     style={styles.checkCircleButton}
-                    onPress={() => handleCompleteTasks(blockTasks)}
+                    onPress={() => handleCheckPress(blockTasks)}
                     hitSlop={10}
                   >
-                    <Ionicons 
-                      name={allTasksDone ? "checkmark-circle" : "ellipse-outline"} 
-                      size={24} 
-                      color={allTasksDone ? colors.success : colors.textTertiary} 
-                    />
+                    {isPartial ? (
+                      <View style={styles.progressRing}>
+                        <Text style={styles.progressRingText}>{Math.round(totalProgress)}</Text>
+                      </View>
+                    ) : (
+                      <Ionicons 
+                        name={allTasksDone ? "checkmark-circle" : "ellipse-outline"} 
+                        size={24} 
+                        color={allTasksDone ? colors.success : colors.textTertiary} 
+                      />
+                    )}
                   </Pressable>
                 )}
               </View>
@@ -255,6 +267,40 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
           );
         })}
       </ScrollView>
+
+      {progressTaskId && (
+        <ProgressSheet 
+          taskId={progressTaskId} 
+          visible={!!progressTaskId} 
+          onClose={() => setProgressTaskId(null)} 
+        />
+      )}
+
+      {listBlockTasks && (
+        <Modal visible={!!listBlockTasks} transparent animationType="fade" onRequestClose={() => setListBlockTasks(null)}>
+          <View style={styles.listOverlay}>
+            <TouchableOpacity style={styles.listBackdrop} activeOpacity={1} onPress={() => setListBlockTasks(null)} />
+            <View style={styles.listModal}>
+              <Text style={styles.listTitle}>Update Task Progress</Text>
+              <ScrollView>
+                {listBlockTasks.map(t => (
+                  <TouchableOpacity 
+                    key={t.id} 
+                    style={styles.listItem}
+                    onPress={() => {
+                      setListBlockTasks(null);
+                      setProgressTaskId(t.id);
+                    }}
+                  >
+                    <Text style={styles.listItemText}>{t.title}</Text>
+                    <Text style={styles.listItemPct}>{t.status === 'done' ? '100%' : `${t.progressPct || 0}%`}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 });
@@ -423,6 +469,60 @@ const styles = StyleSheet.create({
     right: 0,
     height: 2,
     backgroundColor: colors.live || colors.primary,
+  },
+  progressRing: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressRingText: {
+    fontSize: 9,
+    fontFamily: typography.fontFamily.mono,
+    color: colors.primary,
+    fontWeight: 'bold',
+  },
+  listOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  listBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.overlay,
+  },
+  listModal: {
+    width: '80%',
+    maxHeight: '60%',
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.lg,
+    padding: spacing.lg,
+    zIndex: 1,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  listTitle: {
+    ...textStyles.h3,
+    marginBottom: spacing.md,
+  },
+  listItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  listItemText: {
+    ...textStyles.body,
+    flex: 1,
+  },
+  listItemPct: {
+    ...textStyles.bodySmall,
+    color: colors.primary,
+    fontWeight: 'bold',
   },
 });
 

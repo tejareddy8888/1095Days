@@ -317,6 +317,7 @@ export interface Task {
   estimateMin?: number | null;
   allDay?: boolean | null;
   repeat?: 'daily' | 'weekly' | 'monthly' | null;
+  progressPct?: number | null;
   createdAt: number; 
   updatedAt: number;
   startedAt?: number; 

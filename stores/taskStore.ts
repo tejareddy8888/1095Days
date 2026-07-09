@@ -15,6 +15,7 @@ interface TaskStore {
   createTask: (taskData: Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'status'>> & { title: string }) => string;
   updateTask: (id: string, updates: Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt'>>) => void;
   completeTask: (id: string) => void;
+  setTaskProgress: (id: string, pct: number) => void;
   dropTask: (id: string) => void;
   setHydrated: () => void;
   initializeSync: () => void;
@@ -94,10 +95,45 @@ export const useTaskStore = create<TaskStore>()(
               ...tasks[idx],
               status: 'done',
               completedAt: Date.now(),
+              progressPct: 100,
               updatedAt: Date.now(),
             };
             useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
             cancelTaskReminder(id);
+          }
+          return { tasks };
+        });
+        get().checkDailyGoals();
+      },
+
+      setTaskProgress: (id, pct) => {
+        const clampedPct = Math.max(0, Math.min(100, pct));
+        set((state) => {
+          const tasks = [...state.tasks];
+          const idx = tasks.findIndex((t) => t.id === id);
+          if (idx !== -1) {
+            const oldTask = tasks[idx];
+            const isNowDone = clampedPct === 100;
+            const wasDone = oldTask.status === 'done';
+            
+            const newStatus = isNowDone ? 'done' : (wasDone ? 'todo' : oldTask.status);
+            const newCompletedAt = isNowDone ? (oldTask.completedAt || Date.now()) : undefined;
+
+            tasks[idx] = {
+              ...oldTask,
+              progressPct: clampedPct,
+              status: newStatus,
+              completedAt: newCompletedAt,
+              updatedAt: Date.now(),
+            };
+
+            useSyncStore.getState().enqueue('tasks', 'upsert', id, tasks[idx]);
+            
+            if (newStatus === 'done') {
+              cancelTaskReminder(id);
+            } else if (newStatus === 'todo' && wasDone && tasks[idx].reminderAt) {
+              scheduleTaskReminder(tasks[idx]);
+            }
           }
           return { tasks };
         });

@@ -8,6 +8,7 @@ import theme from '@/constants/theme';
 import { CaptureItem } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui/Button';
+import { ProgressSlider } from './ProgressSlider';
 
 interface Props {
   capture?: CaptureItem;
@@ -20,6 +21,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const task = useTaskStore((state) => state.tasks).find((t) => t.id === taskId);
   const createTask = useTaskStore((state) => state.createTask);
   const updateTask = useTaskStore((state) => state.updateTask);
+  const setTaskProgress = useTaskStore((state) => state.setTaskProgress);
   const markProcessed = useCaptureStore((state) => state.markProcessed);
   const activeGoals = useGoalStore((state) => state.goals).filter(g => g.status === 'active');
 
@@ -29,6 +31,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
   const [scheduledDate, setScheduledDate] = useState('');
   const [estimateMin, setEstimateMin] = useState('');
   const [reminderAt, setReminderAt] = useState('');
+  const [progress, setProgress] = useState(0);
   const [isProcessMode, setIsProcessMode] = useState(false);
   
   const { bottom } = useSafeAreaInsets();
@@ -45,6 +48,8 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setScheduledDate(task.scheduledDate || '');
         setEstimateMin(task.estimateMin !== undefined && task.estimateMin !== null ? task.estimateMin.toString() : '');
         setReminderAt(task.reminderAt !== undefined && task.reminderAt !== null ? task.reminderAt.toString() : '');
+        if (task.status === 'done') setProgress(100);
+        else setProgress(task.progressPct || 0);
       } else if (capture) {
         setIsProcessMode(true);
         setTitle(capture.text);
@@ -53,6 +58,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setScheduledDate('');
         setEstimateMin('');
         setReminderAt('');
+        setProgress(0);
       } else {
         setIsProcessMode(false);
         setTitle('');
@@ -61,6 +67,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         setScheduledDate('');
         setEstimateMin('');
         setReminderAt('');
+        setProgress(0);
       }
     }
     prevVisible.current = !!visible;
@@ -95,6 +102,9 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         estimateMin: parsedEstimate,
         reminderAt: parsedReminder,
       });
+      if (progress > 0) {
+        setTaskProgress(finalTaskId, progress);
+      }
       if (capture) {
         markProcessed(capture.id, finalTaskId);
       }
@@ -107,6 +117,7 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
         estimateMin: parsedEstimate,
         reminderAt: parsedReminder,
       });
+      setTaskProgress(taskId, progress);
     }
 
     onClose();
@@ -199,6 +210,9 @@ const TaskDetailSheetInner = ({ capture, taskId, onClose, visible = true }: Prop
               placeholderTextColor={theme.colors.textTertiary}
               keyboardType="numeric"
             />
+
+            <View style={styles.divider} />
+            <ProgressSlider progress={progress} onChange={setProgress} />
           </ScrollView>
 
           <View style={[styles.footer, { paddingBottom: bottom > 0 ? bottom : theme.spacing.lg }]}>
@@ -291,6 +305,11 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: theme.colors.primary,
     fontWeight: 'bold',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.borderLight,
+    marginVertical: theme.spacing.lg,
   },
   footer: {
     padding: theme.spacing.lg,
