@@ -21,7 +21,6 @@ public class PolarSensorModule: Module {
         features: [.feature_hr, .feature_battery_info,
                    .feature_polar_online_streaming, .feature_device_info]
       )
-      self.api.polarBackgroundEntersLowPowerMode = false
       self.api.observer = self
       self.api.deviceInfoObserver = self
     }
@@ -116,4 +115,7 @@ extension PolarSensorModule: PolarBleApiDeviceInfoObserver {
     sendEvent("onBattery", ["deviceId": id, "level": Int(batteryLevel)])
   }
   public func disInformationReceived(_ id: String, uuid: CBUUID, value: String) {}
+  // Required by SDK 5.17 protocol; H10 has no charger and we don't surface DIS strings.
+  public func batteryChargingStatusReceived(_ id: String, chargingStatus: BleBasClient.ChargeState) {}
+  public func disInformationReceivedWithKeysAsStrings(_ id: String, key: String, value: String) {}
 }

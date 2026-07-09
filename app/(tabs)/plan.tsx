@@ -14,6 +14,7 @@ import {
 import { toLocalDateKey } from '@/utils/date';
 import { TimeBlock } from '@/types';
 import { BlockEditorSheet } from '@/components/timeline/BlockEditorSheet';
+import { useTaskStore } from '@/stores/taskStore';
 
 const ProtocolApplier = React.lazy(() =>
   import('@/components/timeline/ProtocolApplier').then((m) => ({
@@ -57,10 +58,14 @@ export default function PlanScreen() {
   // Task Composer state (for new tasks/blocks)
   const [composerVisible, setComposerVisible] = useState(false);
   const [composerStartMin, setComposerStartMin] = useState(0);
+  const [composerEditId, setComposerEditId] = useState<string | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
 
   const dateKey = toLocalDateKey(selectedDate);
+  const allDayTasks = useTaskStore((s) =>
+    s.tasks.filter((t) => t.scheduledDate === dateKey && t.allDay && t.status !== 'dropped')
+  );
 
   // ── Date navigation ────────────────────────────────────────────
   const goBack = useCallback(() => {
@@ -189,6 +194,25 @@ export default function PlanScreen() {
           <ActiveGoalsStrip />
         </Suspense>
 
+        {/* ─── All-Day Tasks strip ─────────────────────────────────── */}
+        {allDayTasks.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.allDayStrip}>
+            {allDayTasks.map(task => (
+              <Pressable
+                key={task.id}
+                onPress={() => {
+                  setComposerEditId(task.id);
+                  setComposerVisible(true);
+                }}
+                style={styles.allDayCapsule}
+                hitSlop={8}
+              >
+                <Text style={styles.allDayText}>{task.title}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
         {/* ─── Time block timeline ────────────────────────────────── */}
         <View style={styles.sectionLabelRow}>
           <Text style={styles.sectionKanji}>{kanji.way}</Text>
@@ -231,7 +255,11 @@ export default function PlanScreen() {
           visible={composerVisible}
           date={dateKey}
           initialStartMin={composerStartMin}
-          onClose={() => setComposerVisible(false)}
+          editTaskId={composerEditId || undefined}
+          onClose={() => {
+            setComposerVisible(false);
+            setComposerEditId(null);
+          }}
           onSaved={handleComposerSaved}
         />
       </Suspense>
@@ -312,6 +340,28 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+  },
+
+  // All-Day Strip
+  allDayStrip: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.xs,
+  },
+  allDayCapsule: {
+    backgroundColor: colors.backgroundTertiary,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    minHeight: 44,
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  allDayText: {
+    ...textStyles.bodySmall,
+    fontFamily: typography.fontFamily.medium,
+    color: colors.textPrimary,
   },
 
   // FAB

@@ -21,6 +21,7 @@ interface Props {
   visible: boolean;
   date: string; // 'YYYY-MM-DD'
   initialStartMin?: number;
+  editTaskId?: string;
   onClose: () => void;
   onSaved?: (result: { taskId: string; blockId?: string; startMin?: number; allDay: boolean }) => void;
 }
@@ -56,10 +57,12 @@ export const computeFreeWindow = (blocks: any[], targetMin: number) => {
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 const PRESETS = ['Vacation', 'Support Family or Friend', 'Party'];
 
-export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStartMin = 60, onClose, onSaved }) => {
+export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStartMin = 60, editTaskId, onClose, onSaved }) => {
   const createTask = useTaskStore(s => s.createTask);
+  const updateTask = useTaskStore(s => s.updateTask);
   const createBlock = useTimelineStore(s => s.createBlock);
   const updateBlock = useTimelineStore(s => s.updateBlock);
+  const deleteBlock = useTimelineStore(s => s.deleteBlock);
   const blocks = useTimelineStore(s => s.blocks);
   const activeGoals = useGoalStore(s => s.goals).filter(g => g.status === 'active');
 
@@ -78,18 +81,43 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
 
   useEffect(() => {
     if (visible) {
-      setTitle('');
-      setAllDay(false);
-      setWorkingDate(date);
-      setStartMin(initialStartMin);
-      setDuration(60);
-      setReminder('none');
-      setGoalId(null);
-      setRepeat('none');
-      setNotes('');
-      setShowNotes(false);
+      if (editTaskId) {
+        const task = useTaskStore.getState().tasks.find(t => t.id === editTaskId);
+        if (task) {
+          setTitle(task.title);
+          setAllDay(!!task.allDay);
+          setWorkingDate(task.scheduledDate || date);
+          
+          let foundStartMin = initialStartMin;
+          let foundDuration = 60;
+          const linkedBlock = useTimelineStore.getState().blocks.find(b => b.taskIds.includes(task.id));
+          if (linkedBlock) {
+             foundStartMin = linkedBlock.startMin;
+             foundDuration = linkedBlock.endMin - linkedBlock.startMin;
+          }
+          setStartMin(foundStartMin);
+          setDuration(foundDuration);
+          
+          setReminder('none');
+          setGoalId(task.goalId || null);
+          setRepeat(task.repeat || 'none');
+          setNotes(task.notes || '');
+          setShowNotes(!!task.notes);
+        }
+      } else {
+        setTitle('');
+        setAllDay(false);
+        setWorkingDate(date);
+        setStartMin(initialStartMin);
+        setDuration(60);
+        setReminder('none');
+        setGoalId(null);
+        setRepeat('none');
+        setNotes('');
+        setShowNotes(false);
+      }
     }
-  }, [visible, date, initialStartMin]);
+  }, [visible, editTaskId, date, initialStartMin]);
 
   const shiftDate = (delta: number) => {
     const d = new Date(workingDate);
@@ -122,26 +150,64 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
       }
     }
 
-    const taskId = createTask({
-      title: title.trim(),
-      goalId,
-      scheduledDate: workingDate,
-      reminderAt,
-      estimateMin: allDay ? null : duration,
-      allDay,
-      notes: notes.trim() || null,
-      repeat: repeat === 'none' ? null : repeat,
-    });
+    if (editTaskId) {
+      updateTask(editTaskId, {
+        title: title.trim(),
+        goalId,
+        scheduledDate: workingDate,
+        reminderAt,
+        estimateMin: allDay ? null : duration,
+        allDay,
+        notes: notes.trim() || null,
+        repeat: repeat === 'none' ? null : repeat,
+      });
 
-    let blockId = undefined;
+      const existingBlock = blocks.find(b => b.taskIds.includes(editTaskId));
 
-    if (!allDay) {
-      const endMin = Math.min(1440, startMin + duration);
-      blockId = createBlock(workingDate, startMin, endMin, title.trim(), 'shallow');
-      updateBlock(blockId, { taskIds: [taskId] });
+      if (allDay) {
+        if (existingBlock) {
+          deleteBlock(existingBlock.id);
+        }
+        onSaved?.({ taskId: editTaskId, allDay });
+      } else {
+        const endMin = Math.min(1440, startMin + duration);
+        if (existingBlock) {
+          updateBlock(existingBlock.id, {
+            date: workingDate,
+            startMin,
+            endMin,
+            label: title.trim(),
+          });
+          onSaved?.({ taskId: editTaskId, blockId: existingBlock.id, startMin, allDay });
+        } else {
+          const blockId = createBlock(workingDate, startMin, endMin, title.trim(), 'shallow');
+          updateBlock(blockId, { taskIds: [editTaskId] });
+          onSaved?.({ taskId: editTaskId, blockId, startMin, allDay });
+        }
+      }
+    } else {
+      const taskId = createTask({
+        title: title.trim(),
+        goalId,
+        scheduledDate: workingDate,
+        reminderAt,
+        estimateMin: allDay ? null : duration,
+        allDay,
+        notes: notes.trim() || null,
+        repeat: repeat === 'none' ? null : repeat,
+      });
+
+      let blockId = undefined;
+
+      if (!allDay) {
+        const endMin = Math.min(1440, startMin + duration);
+        blockId = createBlock(workingDate, startMin, endMin, title.trim(), 'shallow');
+        updateBlock(blockId, { taskIds: [taskId] });
+      }
+
+      onSaved?.({ taskId, blockId, startMin, allDay });
     }
 
-    onSaved?.({ taskId, blockId, startMin, allDay });
     onClose();
   };
 
@@ -352,7 +418,7 @@ export const TaskComposerSheet: React.FC<Props> = ({ visible, date, initialStart
                 onPress={handleSave}
                 style={({ pressed }) => [styles.cta, !canSave && styles.ctaDisabled, pressed && canSave && styles.ctaPressed]}
               >
-                <Text style={styles.ctaText}>Add Task</Text>
+                <Text style={styles.ctaText}>{editTaskId ? 'Save Task' : 'Add Task'}</Text>
               </Pressable>
             </ScrollView>
           </View>
