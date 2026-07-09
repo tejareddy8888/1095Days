@@ -1,7 +1,9 @@
 import React, { Suspense } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, kanji, spacing, textStyles, typography } from '@/constants/theme';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, kanji, spacing, textStyles, typography, borderRadius } from '@/constants/theme';
 import { useJournalStore } from '@/stores/journalStore';
 
 const JournalComposer = React.lazy(() =>
@@ -30,6 +32,16 @@ export default function ReflectScreen() {
           <Text style={styles.title}>Reflect</Text>
           <Text style={styles.titleKanji}>{kanji.reflect}</Text>
         </View>
+
+        <Pressable
+          style={({ pressed }) => [styles.governanceButton, pressed && styles.governanceButtonPressed]}
+          onPress={() => router.push('/governance')}
+          testID="weekly-governance-button"
+        >
+          <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+          <Text style={styles.governanceButtonText}>Weekly Governance</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        </Pressable>
 
         <Suspense fallback={<View style={{ height: 260 }} />}>
           <JournalComposer />
@@ -67,5 +79,25 @@ const styles = StyleSheet.create({
     color: colors.primary,
     letterSpacing: 2,
     marginTop: spacing.xxs,
+  },
+  governanceButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  governanceButtonPressed: {
+    opacity: 0.7,
+  },
+  governanceButtonText: {
+    flex: 1,
+    fontFamily: typography.fontFamily.semibold,
+    fontSize: typography.fontSize.md,
+    color: colors.textPrimary,
   },
 });

@@ -147,6 +147,62 @@ export async function cancelWeightReminder() {
   }
 }
 
+/** Weekly Governance reminder — fires every Sunday at 18:00 local time. */
+export async function scheduleGovernanceReminder() {
+  if (Platform.OS === 'web') return;
+
+  try {
+    const date = new Date();
+    const daysUntilSunday = (7 - date.getDay()) % 7; // 0 if already Sunday
+    date.setDate(date.getDate() + daysUntilSunday);
+    date.setHours(18, 0, 0, 0);
+
+    // If it's already past 18:00 this Sunday, push to next Sunday.
+    if (date.getTime() <= Date.now()) {
+      date.setDate(date.getDate() + 7);
+    }
+
+    await notifee.createChannel({
+      id: REMINDER_CHANNEL_ID,
+      name: 'Daily Reminders',
+      importance: AndroidImportance.HIGH,
+    });
+
+    const trigger: TimestampTrigger = {
+      type: TriggerType.TIMESTAMP,
+      timestamp: date.getTime(),
+      repeatFrequency: RepeatFrequency.WEEKLY,
+      alarmManager: true, // Required for exact timing on Android
+    };
+
+    await notifee.createTriggerNotification(
+      {
+        id: 'governance-reminder',
+        title: 'Weekly Governance',
+        body: 'Reflect on your week, drop what isn’t working, and reschedule the rest.',
+        android: {
+          channelId: REMINDER_CHANNEL_ID,
+          pressAction: {
+            id: 'default',
+          },
+        },
+      },
+      trigger,
+    );
+  } catch (error) {
+    console.error('Failed to schedule governance reminder:', error);
+  }
+}
+
+export async function cancelGovernanceReminder() {
+  if (Platform.OS === 'web') return;
+  try {
+    await notifee.cancelNotification('governance-reminder');
+  } catch (error) {
+    console.error('Failed to cancel governance reminder:', error);
+  }
+}
+
 export async function startWorkoutForegroundService(
   workoutName: string, 
   heartRate?: number, 
