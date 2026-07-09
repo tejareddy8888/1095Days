@@ -157,6 +157,26 @@ Reference: IMG_9298 timeline anatomy + locked spec decision #3 (icon bubbles on 
 - Hour grid + tap-to-add layer + scroll-to-now from the current implementation are preserved underneath.
 - Test: gap computation (blocks → gap list with ≥45-min filter, midnight edges) as pure exported helper; completion tap marks store tasks done.
 
+## Task 10: Now line on today's timeline
+
+**Files:** `components/timeline/TimeBlockTimeline.tsx`, test extension.
+
+- When the rendered `date` is today (`toLocalDateKey(new Date())`), draw a horizontal **now line** across the timeline at the current minute: 2px line in `colors.live` (fallback `colors.primary`) with a small filled dot on the left edge and a `HH:MM` mono label.
+- Position `(minuteOfDay / 60) × HOUR_HEIGHT`; re-computes every 60s while mounted (single `setInterval`, cleared on unmount); line sits above hour grid, below block pills.
+- Not rendered for past/future dates.
+- Initial scroll-to-now (already implemented) centers this line.
+- Test: pure position helper `nowLineTop(minuteOfDay)`; renders only when date === today.
+
+## Task 11: Mandatory task progress (finished / unfinished / percent slider)
+
+**Files:** `types/index.ts`, `stores/taskStore.ts`, `components/tasks/ProgressSheet.tsx` (new), `components/timeline/TimeBlockTimeline.tsx` (check-circle wiring), `components/tasks/TaskDetailSheet.tsx` (progress row), tests.
+
+- Model: `Task.progressPct?: number | null` (0–100). Rules in `taskStore`: `completeTask` sets `progressPct: 100`; new `setTaskProgress(id, pct)` clamps 0–100, sets `status: 'done'` + `completedAt` when pct === 100, reverts `done → todo` (clearing `completedAt`) when a done task drops below 100.
+- `ProgressSheet({ taskId, visible, onClose })`: compact bottom sheet with three mandatory choices — **Finished** (100), **Unfinished** (0), or **percent slider**. Sheet only closes via one of the three (or backdrop = cancel, no change). Slider: custom RNGH pan track (no new dependency — `@react-native-community/slider` not added), 5%-steps, live % readout, vermillion fill.
+- Timeline check circle (Task 9) now opens `ProgressSheet` (single linked task) or a task list → per-task ProgressSheet (multiple). Partial progress renders the circle as a progress ring (border arc or % text inside — implementer's choice, token colors only).
+- `TaskDetailSheet` gains a read/write progress row using the same slider component.
+- Tests: store rules (100 → done+completedAt; done + 40 → todo, completedAt cleared; clamping); slider value→pct math; circle tap opens sheet.
+
 ## Out of scope
 
-- Android-specific reminder channels, RRULE-grade recurrence (custom intervals, end dates), calendar write-back, drag-to-resize blocks, block `done` field for task-less blocks (check circle only where linked tasks exist).
+- Android-specific reminder channels, RRULE-grade recurrence (custom intervals, end dates), calendar write-back, drag-to-resize blocks, block `done` field for task-less blocks (check circle only where linked tasks exist), progress history/audit trail.
