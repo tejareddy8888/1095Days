@@ -12,6 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.dokodo.app",
       "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Dokodo uses Bluetooth to connect to your Polar H10 heart-rate sensor.",
         "UIBackgroundModes": [
           "bluetooth-central",
           "location"
@@ -59,6 +60,7 @@
       "expo-dev-client",
       "react-native-health",
       "./plugins/withNotifeeForegroundService",
+      "./modules/polar-sensor/plugin/withPolarSensor.js",
       [
         "expo-build-properties",
         {
