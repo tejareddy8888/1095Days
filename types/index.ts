@@ -370,3 +370,17 @@ export interface Protocol {
   updatedAt: number;
 }
 
+// ── Deep Work (Phase 12) ───────────────────────────────────────────────────
+
+export type DeepWorkStatus = 'active' | 'completed';
+
+export interface DeepWorkSession {
+  id: string;               // dw_…
+  blockId?: string;         // TimeBlock this session is tied to, if any
+  startedAt: number;        // epoch ms
+  endedAt?: number;         // epoch ms, set on stop
+  durationSeconds: number;  // computed on stop; live elapsed is derived from startedAt while active
+  status: DeepWorkStatus;
+  updatedAt: number;
+}
+

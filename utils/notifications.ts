@@ -447,3 +447,67 @@ export async function cancelTaskReminder(taskId: string) {
     console.error('Failed to cancel task reminder:', error);
   }
 }
+
+// ─── Deep Work Foreground Service ──────────────────────────────────
+
+const DEEP_WORK_CHANNEL_ID = 'deep-work-session';
+
+export async function startDeepWorkForegroundService(startedAt?: number) {
+  if (Platform.OS === 'web') return;
+
+  try {
+    await notifee.createChannel({
+      id: DEEP_WORK_CHANNEL_ID,
+      name: 'Deep Work Session',
+      lights: false,
+      vibration: false,
+      importance: AndroidImportance.LOW,
+    });
+
+    await notifee.requestPermission();
+
+    await notifee.displayNotification({
+      id: 'deep-work-notification',
+      title: '戦 Deep Work',
+      body: 'Focus session in progress...',
+      android: {
+        channelId: DEEP_WORK_CHANNEL_ID,
+        asForegroundService: true,
+        // ponytail: reuses the HEALTH foreground service type already declared in the
+        // manifest (plugins/withNotifeeForegroundService.js) instead of wiring a new
+        // Android 14+ type + permission, which would need an expo prebuild. Revisit if
+        // Play Store policy flags the type/purpose mismatch for a productivity timer.
+        foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_HEALTH],
+        color: AndroidColor.RED,
+        colorized: true,
+        ongoing: true,
+        showChronometer: !!startedAt,
+        timestamp: startedAt,
+        pressAction: {
+          id: 'default',
+        },
+      },
+      ios: {
+        foregroundPresentationOptions: {
+          badge: true,
+          sound: false,
+          banner: true,
+          list: true,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Failed to start deep work foreground service:', error);
+  }
+}
+
+export async function stopDeepWorkForegroundService() {
+  if (Platform.OS === 'web') return;
+
+  try {
+    await notifee.stopForegroundService();
+    await notifee.cancelNotification('deep-work-notification');
+  } catch (error) {
+    console.error('Failed to stop deep work foreground service:', error);
+  }
+}

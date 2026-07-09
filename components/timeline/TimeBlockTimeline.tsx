@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { router } from 'expo-router';
 import { useTimelineStore } from '@/stores/timelineStore';
 import { useTaskStore } from '@/stores/taskStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -28,6 +29,11 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
         updateBlock(block.id, { taskIds: [...block.taskIds, selectedTaskIdForTimeline] });
       }
       setSelectedTaskIdForTimeline(null);
+      return;
+    }
+
+    if (block.type === 'deep') {
+      router.push({ pathname: '/deep-work', params: { blockId: block.id } });
     }
   }, [selectedTaskIdForTimeline, updateBlock, setSelectedTaskIdForTimeline]);
 
