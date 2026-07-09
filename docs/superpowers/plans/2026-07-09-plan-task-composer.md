@@ -131,6 +131,32 @@ Spec:
 - Timeline renders ghost blocks: dashed border, `colors.textTertiary` label, 📅 prefix, non-interactive, behind real blocks.
 - Test: event→minute mapping incl. cross-midnight clamping; permission-denied path returns [].
 
+## Task 8: Week ribbon date navigation
+
+**Files:** `components/timeline/WeekRibbon.tsx` (new), `app/(tabs)/plan.tsx`.
+
+Reference: `docs/superpowers/specs/goal_modals/IMG_9298.PNG` (Structured's day header) + locked skin decision #1 in `docs/superpowers/specs/2026-07-05-dokodo-personal-os-v1.1-supabase-design.md` (Structured softness, Dokodo charcoal/vermillion soul).
+
+- Header shows `9 July 2026 ›` (tap → jump to today) above a Mon–Sun ribbon: 7 day cells (weekday label + day number), selected day = filled `colors.primary` circle, today = outlined.
+- Under each day cell, up to 3 tiny dots colored by that day's block types (from `timelineStore`); >3 blocks → 3 dots + overflow styling. No dots = free day.
+- Swipe left/right on the ribbon shifts the visible week; selecting a day drives the existing `selectedDate` state (replaces the current `‹ date ›` arrows row).
+- Keep `toLocalDateKey`; week starts Monday.
+- Test: week-window computation (given any date → its Mon–Sun range) as a pure exported helper.
+
+## Task 9: Structured-style timeline rendering
+
+**Files:** `components/timeline/TimeBlockTimeline.tsx`, small style additions in `constants/theme.ts` only if a token is genuinely missing.
+
+Reference: IMG_9298 timeline anatomy + locked spec decision #3 (icon bubbles on a connecting line, visible gaps, spare-time rows).
+
+- Each block renders as: **icon bubble** (type icon on a colored pill — colors from the existing blockType palette; bubble height stretches with duration like Structured's "Clean Up" pill) on a continuous vertical **connecting line**, with content to the right: time-range label `09:45 – 10:30 (45 min)` in mono font, block title, linked-task rows (existing).
+- **Check circle** on the right edge for blocks with linked tasks: tap completes all linked todo tasks (`completeTask`); completed state = filled circle + strikethrough title. Blocks without tasks get no circle (no fake affordance).
+- **Gap rows:** free gaps ≥ 45 min between consecutive blocks render an inline hint row on the line: `Spare 1h 20m` (`textStyles.bodySmall`, `colors.textTertiary`), non-interactive except tap = open composer prefilled at gap start (reuses Task 2's `onSlotPress`).
+- Blocks keep existing behaviors: tap (task-place / deep-work nav), long-press (BlockEditorSheet).
+- Radii/spacing per skin decision #1 (18–24 radii, soft cards, no hard borders). Dark-mode contrast per ui-ux-pro-max §6 (labels ≥ 4.5:1).
+- Hour grid + tap-to-add layer + scroll-to-now from the current implementation are preserved underneath.
+- Test: gap computation (blocks → gap list with ≥45-min filter, midnight edges) as pure exported helper; completion tap marks store tasks done.
+
 ## Out of scope
 
-- Android-specific reminder channels, RRULE-grade recurrence (custom intervals, end dates), calendar write-back, drag-to-resize blocks.
+- Android-specific reminder channels, RRULE-grade recurrence (custom intervals, end dates), calendar write-back, drag-to-resize blocks, block `done` field for task-less blocks (check circle only where linked tasks exist).
