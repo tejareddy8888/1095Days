@@ -44,12 +44,10 @@ const PRECEPTS = [
 
 /**
  * Command Center (Today) — spec §16. The one screen the whole daily loop is
- * reachable from: horizon countdown, output metrics, today's blocks, capture.
- *
- * Command Center (Today): horizon countdown, output metrics (deep-work hours,
- * goal completion), today's blocks, capture, and a live sync-status chip — all
- * driven by real store data, gated on every source store's hydration so numbers
- * never flash a faked "0" during the cold-boot rehydration race.
+ * reachable from: horizon countdown, output metrics (deep-work hours, goal
+ * completion), today's blocks, capture, and a live sync-status chip. All driven
+ * by real store data, gated on every source store's hydration so numbers never
+ * flash a faked "0" during the cold-boot rehydration race.
  */
 export default function TodayScreen() {
   const settingsHydrated = useSettingsStore((s) => s.hydrated);

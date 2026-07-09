@@ -27,7 +27,7 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useBLEStore } from '@/stores/bleStore';
 import { useSyncStore } from '@/stores/syncStore';
 import '@/stores/identityStore'; // registers the profiles pull handler
-import { setupNotifications } from '@/utils/notifications';
+import { setupNotifications, scheduleGovernanceReminder } from '@/utils/notifications';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
@@ -66,7 +66,9 @@ export default function RootLayout() {
     if (Platform.OS !== 'web') {
       initialize();
       useSyncStore.getState().initialize(); // fire-and-forget — splash gates on local hydration only
-      setupNotifications().catch(console.error);
+      setupNotifications()
+        .then(() => scheduleGovernanceReminder()) // idempotent weekly Sunday 18:00 trigger
+        .catch(console.error);
     }
   }, [initialize]);
 
