@@ -8,14 +8,12 @@ import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing, typography } from '@/constants/theme';
 import { TimeBlock } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
+import { computeGaps, formatDuration, formatTimeRange } from './timelineHelpers';
 
 interface Props {
   date: string;
-  /** Minute-of-day to scroll into view (e.g. a freshly created block). */
   focusMinute?: number | null;
-  /** Tap on an empty slot — receives the tapped minute-of-day. */
   onSlotPress?: (minute: number) => void;
-  /** Long-press on a block (e.g. to edit it). */
   onBlockLongPress?: (block: TimeBlock) => void;
 }
 
@@ -27,13 +25,36 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const offsetForMinute = (minute: number) =>
   Math.max(0, Math.min((minute / 60) * HOUR_HEIGHT - HOUR_HEIGHT, TIMELINE_HEIGHT - VIEWPORT_HEIGHT));
 
+const getTypeIcon = (type: string): keyof typeof Ionicons.glyphMap => {
+  switch (type) {
+    case 'deep': return 'flash';
+    case 'shallow': return 'mail';
+    case 'rest': return 'bed';
+    case 'fuel': return 'restaurant';
+    case 'train': return 'barbell';
+    case 'calendar': return 'calendar';
+    default: return 'ellipse';
+  }
+};
+
+const getTypeColor = (type: string) => {
+  switch (type) {
+    case 'deep': return colors.info;
+    case 'shallow': return colors.warning;
+    case 'rest': return colors.textSecondary;
+    case 'fuel': return colors.success;
+    case 'train': return colors.primary;
+    case 'calendar': return colors.textTertiary;
+    default: return colors.borderLight;
+  }
+};
+
 export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinute, onSlotPress, onBlockLongPress }) => {
-  // Select stable reference; deriving inside the selector returns a new array
-  // every snapshot and causes an infinite re-render loop.
   const allBlocks = useTimelineStore((s) => s.blocks);
   const localBlocks = useMemo(() => allBlocks.filter((b) => b.date === date), [allBlocks, date]);
   const updateBlock = useTimelineStore((s) => s.updateBlock);
   const tasks = useTaskStore((s) => s.tasks);
+  const completeTask = useTaskStore((s) => s.updateTask);
   
   const calendarEvents = useCalendarStore((s) => s.eventsByDate[date] || []);
   const fetchCalendarEvents = useCalendarStore((s) => s.fetchEvents);
@@ -64,14 +85,13 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
     return [...localBlocks, ...ghostBlocks];
   }, [localBlocks, calendarEvents, date]);
 
-  // Open at "now" instead of 00:00 so the day's active hours are visible;
-  // scroll to a freshly created block when focusMinute changes.
+  const gaps = useMemo(() => computeGaps(blocks, 45), [blocks]);
+
   useEffect(() => {
     const minute = focusMinute ?? new Date().getHours() * 60;
     scrollRef.current?.scrollTo({ y: offsetForMinute(minute), animated: focusMinute != null });
   }, [focusMinute]);
 
-  // Tap an empty slot → report the tapped hour so the parent can open the editor.
   const handleSlotPress = useCallback(
     (e: { nativeEvent: { locationY: number } }) => {
       const hour = Math.min(23, Math.floor(e.nativeEvent.locationY / HOUR_HEIGHT));
@@ -94,6 +114,14 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
     }
   }, [selectedTaskIdForTimeline, updateBlock, setSelectedTaskIdForTimeline]);
 
+  const handleCompleteTasks = useCallback((blockTasks: any[]) => {
+    blockTasks.forEach(t => {
+      if (t && t.status !== 'done') {
+        completeTask(t.id, { status: 'done', completedAt: Date.now() });
+      }
+    });
+  }, [completeTask]);
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -102,9 +130,10 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ height: TIMELINE_HEIGHT }}
       >
-        {/* Render background lines for hours */}
+        <View style={styles.continuousLine} />
+
         {HOURS.map((hour) => (
-          <View key={hour} style={[styles.hourLineContainer, { top: hour * HOUR_HEIGHT }]}>
+          <View key={hour} style={[styles.hourLineContainer, { top: hour * HOUR_HEIGHT }]} pointerEvents="none">
             <Text style={styles.hourText}>
               {hour.toString().padStart(2, '0')}:00
             </Text>
@@ -112,7 +141,6 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
           </View>
         ))}
 
-        {/* Tap an empty slot to add a block at that hour (blocks sit on top) */}
         {onSlotPress ? (
           <Pressable
             accessibilityLabel="Add block at tapped hour"
@@ -121,15 +149,32 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
           />
         ) : null}
 
-        {/* Render Blocks */}
+        {gaps.map((gap, idx) => {
+          const top = (gap.startMin / 60) * HOUR_HEIGHT;
+          const height = (gap.duration / 60) * HOUR_HEIGHT;
+          return (
+            <Pressable 
+              key={`gap-${idx}`}
+              style={[styles.gapContainer, { top, height }]}
+              onPress={() => onSlotPress?.(gap.startMin)}
+            >
+              <View style={styles.gapPill}>
+                <Text style={styles.gapText}>Spare {formatDuration(gap.duration)}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+
         {blocks.map((block) => {
           const top = (block.startMin / 60) * HOUR_HEIGHT;
           const height = ((block.endMin - block.startMin) / 60) * HOUR_HEIGHT;
 
-          // Resolve tasks
           const blockTasks = block.taskIds
             .map(id => tasks.find(t => t.id === id))
             .filter(Boolean);
+
+          const hasTasks = blockTasks.length > 0;
+          const allTasksDone = hasTasks && blockTasks.every(t => t?.status === 'done');
 
           return (
             <Pressable
@@ -137,25 +182,46 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
               onPress={() => handleBlockPress(block)}
               onLongPress={onBlockLongPress ? () => onBlockLongPress(block) : undefined}
               style={[
-                styles.block,
+                styles.blockWrapper,
                 { top, height },
-                block.type === 'deep' && styles.blockTypeDeep,
-                block.type === 'shallow' && styles.blockTypeShallow,
-                block.type === 'rest' && styles.blockTypeRest,
-                block.type === 'fuel' && styles.blockTypeFuel,
-                block.type === 'train' && styles.blockTypeTrain,
-                block.type === 'calendar' && styles.blockTypeCalendar,
               ]}
             >
-              <Text style={styles.blockLabel}>{block.label}</Text>
-              {blockTasks.map((t, idx) => (
-                <View key={t?.id || idx} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                  <Text style={styles.blockTask} numberOfLines={1}>
-                    • {t?.title}
+              <View style={[styles.bubble, { backgroundColor: getTypeColor(block.type) }]}>
+                <Ionicons name={getTypeIcon(block.type)} size={14} color={colors.white} style={styles.bubbleIcon} />
+              </View>
+
+              <View style={[styles.blockContent, block.type === 'calendar' && styles.blockContentCalendar]}>
+                <View style={styles.blockTextContent}>
+                  <Text style={styles.timeLabel}>
+                    {formatTimeRange(block.startMin, block.endMin)} ({formatDuration(block.endMin - block.startMin)})
                   </Text>
-                  {t?.goalId && <Ionicons name="flag" size={10} color={colors.primary} style={{ marginLeft: 4 }} />}
+                  <Text style={[styles.blockLabel, allTasksDone && styles.strikethrough]}>
+                    {block.label}
+                  </Text>
+                  {blockTasks.map((t, idx) => (
+                    <View key={t?.id || idx} style={styles.taskRow}>
+                      <Text style={[styles.blockTask, t?.status === 'done' && styles.strikethrough]} numberOfLines={1}>
+                        • {t?.title}
+                      </Text>
+                      {t?.goalId && <Ionicons name="flag" size={10} color={colors.primary} style={{ marginLeft: 4 }} />}
+                    </View>
+                  ))}
                 </View>
-              ))}
+
+                {hasTasks && (
+                  <Pressable 
+                    style={styles.checkCircleButton}
+                    onPress={() => handleCompleteTasks(blockTasks)}
+                    hitSlop={10}
+                  >
+                    <Ionicons 
+                      name={allTasksDone ? "checkmark-circle" : "ellipse-outline"} 
+                      size={24} 
+                      color={allTasksDone ? colors.success : colors.textTertiary} 
+                    />
+                  </Pressable>
+                )}
+              </View>
             </Pressable>
           );
         })}
@@ -171,7 +237,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.borderLight,
-    height: VIEWPORT_HEIGHT, // Fixed height to scroll within
+    height: VIEWPORT_HEIGHT,
+  },
+  continuousLine: {
+    position: 'absolute',
+    left: 62,
+    top: 0,
+    bottom: 0,
+    width: 2,
+    backgroundColor: colors.borderLight,
+    zIndex: 0,
   },
   slotPressLayer: {
     position: 'absolute',
@@ -179,6 +254,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: TIMELINE_HEIGHT,
+    zIndex: 1,
   },
   hourLineContainer: {
     position: 'absolute',
@@ -187,6 +263,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
+    zIndex: 0,
   },
   hourText: {
     fontFamily: typography.fontFamily.mono,
@@ -198,40 +275,94 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 1,
     backgroundColor: colors.border,
+    marginLeft: 28,
   },
-  block: {
+  gapContainer: {
     position: 'absolute',
-    left: 50,
+    left: 63,
     right: spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    zIndex: 2,
+  },
+  gapPill: {
     backgroundColor: colors.backgroundTertiary,
-    borderRadius: borderRadius.sm,
-    padding: spacing.xs,
-    borderLeftWidth: 3,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
     borderColor: colors.borderLight,
-    overflow: 'hidden',
+    transform: [{ translateX: -12 }],
+  },
+  gapText: {
+    ...textStyles.bodySmall,
+    color: colors.textTertiary,
+  },
+  blockWrapper: {
+    position: 'absolute',
+    left: 51,
+    right: spacing.sm,
+    flexDirection: 'row',
+    zIndex: 3,
+  },
+  bubble: {
+    width: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingTop: 8,
+    marginRight: spacing.md,
+    zIndex: 4,
+  },
+  bubbleIcon: {
+    opacity: 0.9,
+  },
+  blockContent: {
+    flex: 1,
+    backgroundColor: colors.backgroundTertiary,
+    borderRadius: borderRadius.card,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  blockContentCalendar: {
+    borderStyle: 'dashed',
+    opacity: 0.8,
+  },
+  blockTextContent: {
+    flex: 1,
+  },
+  timeLabel: {
+    fontFamily: typography.fontFamily.mono,
+    fontSize: 11,
+    color: colors.textTertiary,
+    marginBottom: 4,
   },
   blockLabel: {
-    ...textStyles.labelSmall,
+    ...textStyles.body,
+    fontWeight: '600',
     color: colors.textPrimary,
+  },
+  taskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
   },
   blockTask: {
     ...textStyles.bodySmall,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 2,
   },
-  blockTypeDeep: { borderColor: colors.info },
-  blockTypeShallow: { borderColor: colors.warning },
-  blockTypeRest: { borderColor: colors.textSecondary },
-  blockTypeFuel: { borderColor: colors.success },
-  blockTypeTrain: { borderColor: colors.primary },
-  blockTypeCalendar: {
-    backgroundColor: colors.backgroundTertiary,
-    borderColor: colors.borderLight,
-    borderStyle: 'dashed',
-    opacity: 0.8,
+  strikethrough: {
+    textDecorationLine: 'line-through',
+    opacity: 0.6,
+  },
+  checkCircleButton: {
+    marginLeft: spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 
 TimeBlockTimeline.displayName = 'TimeBlockTimeline';
-
