@@ -7,7 +7,10 @@ import Svg, { Circle } from 'react-native-svg';
 import { colors, spacing, textStyles, typography, kanji } from '@/constants/theme';
 import { useDeepWorkStore } from '@/stores/deepWorkStore';
 import { useTimelineStore } from '@/stores/timelineStore';
-import { Button } from '@/components/ui';
+import { Button, SwordCutStrike } from '@/components/ui';
+
+// In-character line for the finish stamp — the Dokodo voice: terse, martial.
+const COMPLETION_LINE = 'One stroke. No wasted motion.';
 
 // ponytail: no target-duration field on DeepWorkSession yet, so the ring fills
 // against the tied TimeBlock's length when known, else a 50min default sprint.
@@ -109,7 +112,14 @@ export default function DeepWorkScreen() {
               </Text>
             )}
           </View>
+          {justCompleted && (
+            <View style={styles.strikeOverlay} pointerEvents="none">
+              <SwordCutStrike trigger={justCompleted.durationSeconds} size={RING_SIZE} />
+            </View>
+          )}
         </View>
+
+        {justCompleted && <Text style={styles.completionLine}>{COMPLETION_LINE}</Text>}
 
         <View style={styles.actions}>
           {activeSession ? (
@@ -177,6 +187,17 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize['3xl'],
     color: colors.primary,
     marginBottom: spacing.xs,
+  },
+  strikeOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  completionLine: {
+    ...textStyles.bodySmall,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    paddingHorizontal: spacing['4xl'],
   },
   actions: {
     width: '100%',

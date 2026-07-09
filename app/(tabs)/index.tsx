@@ -23,7 +23,9 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useDeepWorkStore } from '@/stores/deepWorkStore';
 import { useGoalStore } from '@/stores/goalStore';
 import { useSyncStore } from '@/stores/syncStore';
+import { useIdentityStore } from '@/stores/identityStore';
 import { deepWorkHours, goalCompletionRate } from '@/utils/metrics';
+import { horizonDayIndex, preceptForDay } from '@/utils/horizon';
 
 const GlobalCaptureBar = React.lazy(() => import('@/components/tasks/GlobalCaptureBar').then(m => ({ default: m.GlobalCaptureBar })));
 const InboxList = React.lazy(() => import('@/components/tasks/InboxList').then(m => ({ default: m.InboxList })));
@@ -31,8 +33,8 @@ const TimeBlockTimeline = React.lazy(() => import('@/components/timeline/TimeBlo
 const UnscheduledStrip = React.lazy(() => import('@/components/timeline/UnscheduledStrip').then(m => ({ default: m.UnscheduledStrip })));
 import { toLocalDateKey } from '@/utils/date';
 
-// Musashi's Dokkōdō — seeded until identityStore (Phase 3) owns the editable set.
-// ponytail: static seed, rotate by day; swap for identityStore.codeOfConduct later.
+// Musashi's Dokkōdō — fallback rotation when identityStore.northStar has no
+// codeOfConduct precepts yet (see utils/horizon.ts preceptForDay).
 const PRECEPTS = [
   'Accept everything just the way it is.',
   'Do not seek pleasure for its own sake.',
@@ -53,14 +55,16 @@ export default function TodayScreen() {
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const deepWorkHydrated = useDeepWorkStore((s) => s.hydrated);
   const goalsHydrated = useGoalStore((s) => s.hydrated);
+  const identityHydrated = useIdentityStore((s) => s.hydrated);
   const deepWorkHistory = useDeepWorkStore((s) => s.history);
   const goals = useGoalStore((s) => s.goals);
+  const northStar = useIdentityStore((s) => s.northStar);
   const online = useSyncStore((s) => s.online);
   const pendingCount = useSyncStore((s) => s.outbox.length);
-  const hydrated = settingsHydrated && deepWorkHydrated && goalsHydrated;
+  const hydrated = settingsHydrated && deepWorkHydrated && goalsHydrated && identityHydrated;
 
-  const dayIndex = 0; // TODO(phase 3): derive from identityStore.horizonStartDate
-  const precept = PRECEPTS[dayIndex % PRECEPTS.length];
+  const dayIndex = northStar ? horizonDayIndex(northStar.horizonStartDate) : 0;
+  const precept = preceptForDay(northStar?.codeOfConduct ?? [], dayIndex, PRECEPTS);
 
   if (!hydrated) {
     return <SafeAreaView style={styles.container} edges={['top']} />;
@@ -98,9 +102,8 @@ export default function TodayScreen() {
         </View>
 
         {/* ─── Horizon countdown ──────────────────────────────────── */}
-        {/* TODO(phase 3): pass identityStore.horizonStartDate as startTimestamp */}
         <View style={styles.card}>
-          <DayCounter />
+          <DayCounter startTimestamp={northStar?.horizonStartDate} total={northStar?.horizonDays} />
           <Text style={styles.precept}>&ldquo;{precept}&rdquo;</Text>
         </View>
 
