@@ -27,6 +27,7 @@ This replaces the FAB→BlockEditorSheet flow (BlockEditorSheet stays for long-p
 - **Tests:** ts-jest, Node env; component tests follow `components/tasks/__tests__/tasks.test.tsx` (react-test-renderer with `jest-setup.ts` mocks). Never mock the stores under test — use real store instances.
 - **Quality gate per task:** `npm run typecheck` (0 errors), `npm run lint` (0 errors; ~230 pre-existing warnings acceptable), `npx jest` relevant suites green.
 - **Commit only files your task touches.** The working tree has unrelated dirty files (`app.json`, `package.json`, `package-lock.json`, `modules/polar-sensor/ios/PolarSensorModule.swift`) — never `git add -A`.
+- **Touch & a11y (ui-ux-pro-max §1–2, binding):** every interactive element ≥44×44pt effective target — the BlockEditorSheet stepper buttons are 32×32 visual, so copies of that pattern MUST add `hitSlop` to reach 44pt (check circles in Tasks 9/11 included). No gesture-only interactions: sliders, swipes, and drags always ship with a tap alternative. `accessibilityRole`/`accessibilityLabel` on all controls.
 
 ## Task 1: Task type extension + TaskComposerSheet component
 
@@ -139,7 +140,7 @@ Reference: `docs/superpowers/specs/goal_modals/IMG_9298.PNG` (Structured's day h
 
 - Header shows `9 July 2026 ›` (tap → jump to today) above a Mon–Sun ribbon: 7 day cells (weekday label + day number), selected day = filled `colors.primary` circle, today = outlined.
 - Under each day cell, up to 3 tiny dots colored by that day's block types (from `timelineStore`); >3 blocks → 3 dots + overflow styling. No dots = free day.
-- Swipe left/right on the ribbon shifts the visible week; selecting a day drives the existing `selectedDate` state (replaces the current `‹ date ›` arrows row).
+- Swipe left/right on the ribbon shifts the visible week; selecting a day drives the existing `selectedDate` state (replaces the current `‹ date ›` arrows row). Swipe is enhancement-only (ui-ux-pro-max `gesture-alternative` / horizontal-swipe caution): small `‹ ›` week-step buttons flank the ribbon as the tap path, and the ribbon swipe must not capture vertical scroll (horizontal pan activation threshold).
 - Keep `toLocalDateKey`; week starts Monday.
 - Test: week-window computation (given any date → its Mon–Sun range) as a pure exported helper.
 
@@ -172,7 +173,7 @@ Reference: IMG_9298 timeline anatomy + locked spec decision #3 (icon bubbles on 
 **Files:** `types/index.ts`, `stores/taskStore.ts`, `components/tasks/ProgressSheet.tsx` (new), `components/timeline/TimeBlockTimeline.tsx` (check-circle wiring), `components/tasks/TaskDetailSheet.tsx` (progress row), tests.
 
 - Model: `Task.progressPct?: number | null` (0–100). Rules in `taskStore`: `completeTask` sets `progressPct: 100`; new `setTaskProgress(id, pct)` clamps 0–100, sets `status: 'done'` + `completedAt` when pct === 100, reverts `done → todo` (clearing `completedAt`) when a done task drops below 100.
-- `ProgressSheet({ taskId, visible, onClose })`: compact bottom sheet with three mandatory choices — **Finished** (100), **Unfinished** (0), or **percent slider**. Sheet only closes via one of the three (or backdrop = cancel, no change). Slider: custom RNGH pan track (no new dependency — `@react-native-community/slider` not added), 5%-steps, live % readout, vermillion fill.
+- `ProgressSheet({ taskId, visible, onClose })`: compact bottom sheet with three mandatory choices — **Finished** (100), **Unfinished** (0), or **percent slider**. Sheet only closes via one of the three (or backdrop = cancel, no change). Slider: custom RNGH pan track (no new dependency — `@react-native-community/slider` not added), 5%-steps, live % readout, vermillion fill. **Gesture alternative (mandatory):** `−`/`+` 5%-step buttons flanking the track and preset chips `25 / 50 / 75` — slider must never be the only way to set a percentage. Slider gets `accessibilityRole="adjustable"` with increment/decrement actions.
 - Timeline check circle (Task 9) now opens `ProgressSheet` (single linked task) or a task list → per-task ProgressSheet (multiple). Partial progress renders the circle as a progress ring (border arc or % text inside — implementer's choice, token colors only).
 - `TaskDetailSheet` gains a read/write progress row using the same slider component.
 - Tests: store rules (100 → done+completedAt; done + 40 → todo, completedAt cleared; clamping); slider value→pct math; circle tap opens sheet.

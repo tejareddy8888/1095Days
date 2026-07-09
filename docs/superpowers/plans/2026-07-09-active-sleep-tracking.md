@@ -11,6 +11,7 @@ Spec: `docs/superpowers/specs/2026-07-09-active-sleep-tracking-design.md` (bindi
 - No synthesized data paths in production code. `synthesizeSampleNight`/`importSampleNight` must not gain new callers; remove the UI button (Task 4).
 - Quality gate per task: `npm run typecheck` 0 errors, `npm run lint` 0 errors, relevant `npx jest` suites green.
 - Commit only files your task touches; the tree may contain unrelated dirty files. Co-author trailer per repo convention.
+- Touch & a11y (ui-ux-pro-max §1–2, binding): interactive elements ≥44×44pt effective target — stepper buttons copied from BlockEditorSheet (32×32 visual) MUST add `hitSlop`; `accessibilityRole`/`accessibilityLabel` on Start/End Sleep buttons and settings steppers.
 
 ## Phase 1
 
