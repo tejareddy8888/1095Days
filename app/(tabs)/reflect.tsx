@@ -1,12 +1,71 @@
-import PlaceholderScreen from '@/components/ui/PlaceholderScreen';
-import { kanji } from '@/constants/theme';
+import React, { Suspense } from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors, kanji, spacing, textStyles, typography } from '@/constants/theme';
+import { useJournalStore } from '@/stores/journalStore';
 
+const JournalComposer = React.lazy(() =>
+  import('@/components/journal/JournalComposer').then((m) => ({ default: m.JournalComposer })),
+);
+const JournalHistory = React.lazy(() =>
+  import('@/components/journal/JournalHistory').then((m) => ({ default: m.JournalHistory })),
+);
+
+/** Reflect tab — evening reflection entry flow + shadow journal history. */
 export default function ReflectScreen() {
+  const hydrated = useJournalStore((s) => s.hydrated);
+
+  if (!hydrated) {
+    return <SafeAreaView style={styles.container} edges={['top']} />;
+  }
+
   return (
-    <PlaceholderScreen
-      kanjiGlyph={kanji.reflect}
-      title="Reflect"
-      subtitle="Integration and Shadow journal arrive in Phase 13."
-    />
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Text style={styles.title}>Reflect</Text>
+          <Text style={styles.titleKanji}>{kanji.reflect}</Text>
+        </View>
+
+        <Suspense fallback={<View style={{ height: 260 }} />}>
+          <JournalComposer />
+        </Suspense>
+
+        <Suspense fallback={null}>
+          <JournalHistory />
+        </Suspense>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.xl,
+    paddingBottom: spacing['7xl'],
+    gap: spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  title: {
+    ...textStyles.h2,
+  },
+  titleKanji: {
+    fontFamily: typography.fontFamily.display,
+    fontSize: typography.fontSize.lg,
+    color: colors.primary,
+    letterSpacing: 2,
+    marginTop: spacing.xxs,
+  },
+});

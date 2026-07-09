@@ -384,3 +384,17 @@ export interface DeepWorkSession {
   updatedAt: number;
 }
 
+// ── Shadow Journal (Phase 13) ───────────────────────────────────────────────
+
+export type ResistanceTag = 'none' | 'avoidance' | 'fear' | 'distraction' | 'fatigue' | 'doubt';
+
+export interface JournalEntry {
+  id: string;               // jr_…
+  date: number;              // epoch ms — when the entry was written
+  promptId?: string;         // JournalPrompt.id shown when writing, if any
+  body: string;
+  resistance: ResistanceTag;
+  createdAt: number;
+  updatedAt: number;
+}
+
