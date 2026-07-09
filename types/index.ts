@@ -342,7 +342,7 @@ export interface Goal {
   droppedAt?: number;
 }
 
-export type BlockType = 'deep' | 'shallow' | 'rest' | 'fuel' | 'train';
+export type BlockType = 'deep' | 'shallow' | 'rest' | 'fuel' | 'train' | 'calendar';
 
 export interface TimeBlock {
   id: string; 

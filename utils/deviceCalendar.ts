@@ -7,6 +7,7 @@
  */
 
 import * as Calendar from "expo-calendar";
+import { Platform } from "react-native";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -110,5 +111,91 @@ export async function fetchDayEvents(
   } catch {
     // expo-calendar not installed / native module missing – degrade silently
     return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2-Way Sync (Dokodo -> Apple Calendar)
+// ---------------------------------------------------------------------------
+
+const DOKODO_CALENDAR_TITLE = "Dokodo";
+
+export async function getOrCreateDokodoCalendar(): Promise<string | null> {
+  const granted = await requestCalendarAccess();
+  if (!granted) return null;
+
+  const calendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+  let dokodoCal = calendars.find((c) => c.title === DOKODO_CALENDAR_TITLE);
+
+  if (!dokodoCal) {
+    const defaultCalendarSource =
+      Platform.OS === 'ios'
+        ? await Calendar.getDefaultCalendarAsync()
+        : { source: { id: calendars[0]?.source?.id, name: calendars[0]?.source?.name, type: calendars[0]?.source?.type, isLocalAccount: true } };
+
+    if (!defaultCalendarSource || !defaultCalendarSource.source) return null;
+
+    try {
+      const newCalId = await Calendar.createCalendarAsync({
+        title: DOKODO_CALENDAR_TITLE,
+        color: '#ff4c4c', // Dokodo primary coral color
+        entityType: Calendar.EntityTypes.EVENT,
+        sourceId: defaultCalendarSource.source.id,
+        source: defaultCalendarSource.source,
+        name: DOKODO_CALENDAR_TITLE,
+        ownerAccount: 'personal',
+        accessLevel: Calendar.CalendarAccessLevel.OWNER,
+      });
+      return newCalId;
+    } catch (e) {
+      console.warn('Failed to create Dokodo calendar', e);
+      return null;
+    }
+  }
+
+  return dokodoCal.id;
+}
+
+export async function pushEventToCalendar(
+  title: string,
+  date: string, // YYYY-MM-DD
+  startMin: number,
+  durationMin: number,
+  existingEventId?: string | null
+): Promise<string | null> {
+  const calId = await getOrCreateDokodoCalendar();
+  if (!calId) return null;
+
+  const [year, month, day] = date.split("-").map(Number);
+  const startDate = new Date(year, month - 1, day, Math.floor(startMin / 60), startMin % 60);
+  const endDate = new Date(startDate.getTime() + durationMin * 60000);
+
+  try {
+    const details = {
+      title,
+      startDate,
+      endDate,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+
+    if (existingEventId) {
+      await Calendar.updateEventAsync(existingEventId, details);
+      return existingEventId;
+    } else {
+      return await Calendar.createEventAsync(calId, details);
+    }
+  } catch (e) {
+    console.warn('Failed to push event to calendar', e);
+    return null;
+  }
+}
+
+export async function deleteEventFromCalendar(eventId: string): Promise<void> {
+  try {
+    const granted = await requestCalendarAccess();
+    if (!granted) return;
+    await Calendar.deleteEventAsync(eventId);
+  } catch (e) {
+    console.warn('Failed to delete calendar event', e);
   }
 }

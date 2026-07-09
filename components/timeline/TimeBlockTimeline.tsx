@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useTimelineStore } from '@/stores/timelineStore';
 import { useTaskStore } from '@/stores/taskStore';
+import { useCalendarStore } from '@/stores/calendarStore';
 import { useUIStore } from '@/stores/uiStore';
 import { colors, textStyles, borderRadius, spacing, typography } from '@/constants/theme';
 import { TimeBlock } from '@/types';
@@ -30,11 +31,38 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
   // Select stable reference; deriving inside the selector returns a new array
   // every snapshot and causes an infinite re-render loop.
   const allBlocks = useTimelineStore((s) => s.blocks);
-  const blocks = useMemo(() => allBlocks.filter((b) => b.date === date), [allBlocks, date]);
+  const localBlocks = useMemo(() => allBlocks.filter((b) => b.date === date), [allBlocks, date]);
   const updateBlock = useTimelineStore((s) => s.updateBlock);
   const tasks = useTaskStore((s) => s.tasks);
+  
+  const calendarEvents = useCalendarStore((s) => s.eventsByDate[date] || []);
+  const fetchCalendarEvents = useCalendarStore((s) => s.fetchEvents);
+
   const { selectedTaskIdForTimeline, setSelectedTaskIdForTimeline } = useUIStore();
   const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    fetchCalendarEvents(date);
+  }, [date, fetchCalendarEvents]);
+
+  const blocks = useMemo(() => {
+    const pushedCalendarIds = new Set(localBlocks.map(b => b.calendarEventId).filter(Boolean));
+    const ghostBlocks: TimeBlock[] = calendarEvents
+      .filter(e => !e.isAllDay && !pushedCalendarIds.has(e.id))
+      .map(e => ({
+        id: `ghost-${e.id}`,
+        date,
+        startMin: e.startMin,
+        endMin: e.endMin,
+        label: e.title,
+        type: 'calendar',
+        taskIds: [],
+        calendarEventId: e.id,
+        createdAt: 0,
+        updatedAt: 0,
+      }));
+    return [...localBlocks, ...ghostBlocks];
+  }, [localBlocks, calendarEvents, date]);
 
   // Open at "now" instead of 00:00 so the day's active hours are visible;
   // scroll to a freshly created block when focusMinute changes.
@@ -116,6 +144,7 @@ export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date, focusMinut
                 block.type === 'rest' && styles.blockTypeRest,
                 block.type === 'fuel' && styles.blockTypeFuel,
                 block.type === 'train' && styles.blockTypeTrain,
+                block.type === 'calendar' && styles.blockTypeCalendar,
               ]}
             >
               <Text style={styles.blockLabel}>{block.label}</Text>
@@ -196,6 +225,12 @@ const styles = StyleSheet.create({
   blockTypeRest: { borderColor: colors.textSecondary },
   blockTypeFuel: { borderColor: colors.success },
   blockTypeTrain: { borderColor: colors.primary },
+  blockTypeCalendar: {
+    backgroundColor: colors.backgroundTertiary,
+    borderColor: colors.borderLight,
+    borderStyle: 'dashed',
+    opacity: 0.8,
+  },
 });
 
 TimeBlockTimeline.displayName = 'TimeBlockTimeline';

@@ -5,6 +5,7 @@ import { TimeBlock, Protocol, BlockType } from '@/types';
 import { useSyncStore, registerPullHandler } from './syncStore';
 import { generateId } from '@/utils/ids';
 import { applyLwwUpdate } from '@/utils/storeHelpers';
+import { pushEventToCalendar, deleteEventFromCalendar } from '@/utils/deviceCalendar';
 
 interface TimelineStore {
   blocks: TimeBlock[];
@@ -50,6 +51,23 @@ export const useTimelineStore = create<TimelineStore>()(
         }));
 
         useSyncStore.getState().enqueue('time_blocks', 'upsert', id, newBlock);
+
+        // Async sync to Apple Calendar
+        pushEventToCalendar(label, date, startMin, endMin - startMin).then((eventId) => {
+          if (eventId) {
+            // Need to update directly without triggering another calendar push
+            set((state) => {
+              const blocks = [...state.blocks];
+              const idx = blocks.findIndex((b) => b.id === id);
+              if (idx !== -1) {
+                blocks[idx] = { ...blocks[idx], calendarEventId: eventId };
+                useSyncStore.getState().enqueue('time_blocks', 'upsert', id, blocks[idx]);
+              }
+              return { blocks };
+            });
+          }
+        });
+
         return id;
       },
 
@@ -64,12 +82,41 @@ export const useTimelineStore = create<TimelineStore>()(
               updatedAt: Date.now(),
             };
             useSyncStore.getState().enqueue('time_blocks', 'upsert', id, blocks[idx]);
+
+            const newBlock = blocks[idx];
+            const needsCalendarSync = updates.label !== undefined || updates.startMin !== undefined || updates.endMin !== undefined || updates.date !== undefined;
+            if (needsCalendarSync) {
+              pushEventToCalendar(
+                newBlock.label, 
+                newBlock.date, 
+                newBlock.startMin, 
+                newBlock.endMin - newBlock.startMin, 
+                newBlock.calendarEventId
+              ).then((eventId) => {
+                if (eventId && eventId !== newBlock.calendarEventId) {
+                  set((innerState) => {
+                    const innerBlocks = [...innerState.blocks];
+                    const iIdx = innerBlocks.findIndex((b) => b.id === id);
+                    if (iIdx !== -1) {
+                      innerBlocks[iIdx] = { ...innerBlocks[iIdx], calendarEventId: eventId };
+                      useSyncStore.getState().enqueue('time_blocks', 'upsert', id, innerBlocks[iIdx]);
+                    }
+                    return { blocks: innerBlocks };
+                  });
+                }
+              });
+            }
           }
           return { blocks };
         });
       },
 
       deleteBlock: (id) => {
+        const block = get().blocks.find(b => b.id === id);
+        if (block?.calendarEventId) {
+          deleteEventFromCalendar(block.calendarEventId);
+        }
+
         set((state) => ({
           blocks: state.blocks.filter((b) => b.id !== id),
         }));

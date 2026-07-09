@@ -196,3 +196,17 @@ jest.mock('@/modules/polar-sensor', () => ({
     (polarListeners[event] || []).forEach((cb) => cb(payload));
   },
 }));
+
+// Mock expo-calendar
+jest.mock('expo-calendar', () => ({
+  requestCalendarPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
+  getCalendarsAsync: jest.fn().mockResolvedValue([]),
+  createCalendarAsync: jest.fn().mockResolvedValue('test-cal-id'),
+  getEventsAsync: jest.fn().mockResolvedValue([]),
+  createEventAsync: jest.fn().mockResolvedValue('test-event-id'),
+  updateEventAsync: jest.fn().mockResolvedValue('test-event-id'),
+  deleteEventAsync: jest.fn().mockResolvedValue(undefined),
+  getDefaultCalendarAsync: jest.fn().mockResolvedValue({ source: { id: 'default', name: 'Default', isLocalAccount: true } }),
+  EntityTypes: { EVENT: 'event' },
+  CalendarAccessLevel: { OWNER: 'owner' },
+}));
