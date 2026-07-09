@@ -48,6 +48,8 @@ jest.mock('react-native', () => ({
   },
   Pressable: 'Pressable',
   ActivityIndicator: 'ActivityIndicator',
+  Switch: 'Switch',
+  Animated: 'Animated',
   Image: 'Image',
 }));
 

@@ -315,6 +315,8 @@ export interface Task {
   reminderAt?: number | null;      // epoch ms
   isDeepWork?: boolean | null;
   estimateMin?: number | null;
+  allDay?: boolean | null;
+  repeat?: 'daily' | 'weekly' | 'monthly' | null;
   createdAt: number; 
   updatedAt: number;
   startedAt?: number; 
