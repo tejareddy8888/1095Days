@@ -171,3 +171,26 @@ jest.mock('@expo/vector-icons', () => {
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn().mockReturnValue({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+
+// Mock the local Polar sensor native module — Node env has no native side.
+const polarListeners: Record<string, Array<(...a: any[]) => void>> = {};
+jest.mock('@/modules/polar-sensor', () => ({
+  startScan: jest.fn(),
+  stopScan: jest.fn(),
+  connect: jest.fn().mockResolvedValue(undefined),
+  disconnect: jest.fn().mockResolvedValue(undefined),
+  startHrStream: jest.fn().mockResolvedValue(undefined),
+  startAccStream: jest.fn().mockResolvedValue(undefined),
+  stopStreams: jest.fn().mockResolvedValue(undefined),
+  getBatteryLevel: jest.fn().mockResolvedValue(88),
+  addListener: (event: string, cb: (...a: any[]) => void) => {
+    (polarListeners[event] ||= []).push(cb);
+    return { remove: () => {
+      polarListeners[event] = (polarListeners[event] || []).filter((f) => f !== cb);
+    } };
+  },
+  // test helper — emit a fake native event
+  __emit: (event: string, payload: any) => {
+    (polarListeners[event] || []).forEach((cb) => cb(payload));
+  },
+}));

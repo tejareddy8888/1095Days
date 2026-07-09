@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["PolarSensorModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.polarsensor.PolarSensorModule"]
+  }
+}
