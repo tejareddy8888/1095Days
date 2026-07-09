@@ -77,6 +77,23 @@ public class PolarSensorModule: Module {
     }
 
     // startAccStream is added in Task 4.
+    AsyncFunction("startAccStream") { (deviceId: String, sampleRate: Int, range: Int, promise: Promise) in
+      let settings = PolarSensorSetting([
+        .sampleRate: UInt32(sampleRate),   // 25/50/100/200 (H10)
+        .resolution: 16,
+        .range: UInt32(range),             // 2/4/8 G
+        .channels: 3,
+      ])
+      self.disposables["acc_\(deviceId)"] = self.api.startAccStreaming(deviceId, settings: settings)
+        .observe(on: MainScheduler.instance)
+        .subscribe(onNext: { data in
+          let samples = data.map { s in
+            ["x": s.x, "y": s.y, "z": s.z, "timeStamp": s.timeStamp]
+          }
+          self.sendEvent("onAcc", ["deviceId": deviceId, "samples": samples])
+        })
+      promise.resolve(nil)
+    }
   }
 
   fileprivate var lastBattery: [String: Int] = [:]
