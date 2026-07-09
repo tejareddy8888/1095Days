@@ -11,7 +11,10 @@ interface Props {
 
 export const UnscheduledStrip: React.FC<Props> = React.memo(({ date }) => {
   const tasks = useTaskStore((s) => s.tasks);
-  const blocks = useTimelineStore((s) => s.blocks.filter((b) => b.date === date));
+  // Select stable reference; deriving inside the selector returns a new array
+  // every snapshot and causes an infinite re-render loop.
+  const allBlocks = useTimelineStore((s) => s.blocks);
+  const blocks = allBlocks.filter((b) => b.date === date);
   const { selectedTaskIdForTimeline, setSelectedTaskIdForTimeline } = useUIStore();
 
   const scheduledTaskIds = new Set<string>();

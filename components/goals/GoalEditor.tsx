@@ -18,7 +18,7 @@ const GoalEditorInner = ({ goalId, onClose, visible = true }: Props) => {
   const goal = useGoalStore((state) => state.goals.find((g) => g.id === goalId));
   const createGoal = useGoalStore((state) => state.createGoal);
   const updateGoal = useGoalStore((state) => state.updateGoal);
-  const pillars = useIdentityStore((state) => state.northStar?.pillars || []);
+  const pillars = useIdentityStore((state) => state.northStar?.pillars) ?? [];
 
   const [title, setTitle] = useState('');
   const [scope, setScope] = useState<GoalScope>('monthly');

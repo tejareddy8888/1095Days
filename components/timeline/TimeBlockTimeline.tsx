@@ -14,7 +14,10 @@ const HOUR_HEIGHT = 60;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 export const TimeBlockTimeline: React.FC<Props> = React.memo(({ date }) => {
-  const blocks = useTimelineStore((s) => s.blocks.filter((b) => b.date === date));
+  // Select stable reference; deriving inside the selector returns a new array
+  // every snapshot and causes an infinite re-render loop.
+  const allBlocks = useTimelineStore((s) => s.blocks);
+  const blocks = useMemo(() => allBlocks.filter((b) => b.date === date), [allBlocks, date]);
   const updateBlock = useTimelineStore((s) => s.updateBlock);
   const tasks = useTaskStore((s) => s.tasks);
   const { selectedTaskIdForTimeline, setSelectedTaskIdForTimeline } = useUIStore();

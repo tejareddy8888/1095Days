@@ -14,8 +14,9 @@ interface GoalItemProps {
 
 const GoalItem = React.memo(({ goal, onPress }: GoalItemProps) => {
   const progress = useGoalProgress(goal.id);
-  const pillars = useIdentityStore((state) => state.northStar?.pillars || []);
-  const pillar = pillars.find((p) => p.id === goal.pillarId);
+  // `?? []` inside the selector would mint a new array every snapshot → infinite loop.
+  const pillars = useIdentityStore((state) => state.northStar?.pillars);
+  const pillar = pillars?.find((p) => p.id === goal.pillarId);
 
   const progressPercentage = Math.round(progress * 100);
 
@@ -53,7 +54,10 @@ interface GoalListProps {
 }
 
 export const GoalList = React.memo(({ onEditGoal }: GoalListProps) => {
-  const goals = useGoalStore((state) => state.goals.filter(g => g.status === 'active'));
+  // Select stable reference; deriving inside the selector returns a new array
+  // every snapshot and causes an infinite re-render loop.
+  const allGoals = useGoalStore((state) => state.goals);
+  const goals = allGoals.filter(g => g.status === 'active');
 
   const monthlyGoals = goals.filter((g) => g.scope === 'monthly');
   const weeklyGoals = goals.filter((g) => g.scope === 'weekly');

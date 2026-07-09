@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dokodo",
     "slug": "dokodo",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon-v2.png",
     "scheme": "dokodo",
@@ -20,7 +20,10 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow Dokodo to continue tracking your hike when the app is in the background.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSHealthShareUsageDescription": "This app needs access to your health data to sync workouts, heart rate, and calories burned to Apple Health.",
-        "NSHealthUpdateUsageDescription": "This app needs to update your health data in Apple Health with workout and fitness information."
+        "NSHealthUpdateUsageDescription": "This app needs to update your health data in Apple Health with workout and fitness information.",
+        "NSCalendarsUsageDescription": "Allow Dokodo to access your calendar.",
+        "NSCalendarsFullAccessUsageDescription": "Allow Dokodo to full access your calendar.",
+        "NSRemindersUsageDescription": "Allow Dokodo to access your reminders."
       },
       "entitlements": {
         "com.apple.developer.healthkit": true
@@ -89,6 +92,13 @@
         "expo-sensors",
         {
           "motionPermission": "Allow Dokodo to access barometric data for accurate elevation tracking."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Allow Dokodo to access your calendar to sync workouts and schedule tasks.",
+          "remindersPermission": "Allow Dokodo to access your reminders."
         }
       ]
     ],
