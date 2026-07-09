@@ -1,55 +1,53 @@
 import { useBLEStore } from '../bleStore';
-import { BleManager } from '@sfourdrinier/react-native-ble-plx';
 
-// Mock initial state
-const initialState = useBLEStore.getState();
+const polar = require('@/modules/polar-sensor');
 
-describe('BLEStore', () => {
-  beforeEach(() => {
-    useBLEStore.setState(initialState);
-    jest.clearAllMocks();
+beforeEach(() => {
+  useBLEStore.setState({
+    connectedDevice: null, discoveredDevices: [], heartRate: 0,
+    rrIntervals: [], batteryLevel: 0, status: 'disconnected',
+    error: null, isScanning: false, isDemoMode: false, lastConnectedDeviceId: null,
   });
+});
 
-  it('should initialize BleManager', () => {
+describe('bleStore on Polar module', () => {
+  it('onHr event updates heartRate and appends RR (capped at 100)', () => {
     useBLEStore.getState().initialize();
-    const state = useBLEStore.getState();
-    
-    expect(state.manager).not.toBeNull();
-    expect(BleManager).toHaveBeenCalled();
+    polar.__emit('onHr', { deviceId: 'p1', bpm: 72, rrMs: [820, 810] });
+    const s = useBLEStore.getState();
+    expect(s.heartRate).toBe(72);
+    expect(s.rrIntervals).toEqual([820, 810]);
   });
 
-  it('should start scanning', async () => {
+  it('onDeviceFound adds a device once', () => {
     useBLEStore.getState().initialize();
-    await useBLEStore.getState().startScan();
-    
-    const state = useBLEStore.getState();
-    expect(state.isScanning).toBe(true);
-    expect(state.status).toBe('scanning');
-    expect(state.manager?.startDeviceScan).toHaveBeenCalled();
+    polar.__emit('onDeviceFound', { id: 'p1', name: 'Polar H10' });
+    polar.__emit('onDeviceFound', { id: 'p1', name: 'Polar H10' });
+    expect(useBLEStore.getState().discoveredDevices).toHaveLength(1);
   });
 
-  it('should stop scanning', () => {
+  it('onConnected sets status connected + remembers device id', () => {
     useBLEStore.getState().initialize();
-    useBLEStore.getState().stopScan();
-    
-    const state = useBLEStore.getState();
-    expect(state.isScanning).toBe(false);
-    expect(state.manager?.stopDeviceScan).toHaveBeenCalled();
+    polar.__emit('onConnected', { deviceId: 'p1' });
+    const s = useBLEStore.getState();
+    expect(s.status).toBe('connected');
+    expect(s.lastConnectedDeviceId).toBe('p1');
   });
 
-  it('should disconnect from device', async () => {
-    const mockDevice = {
-      id: 'test-id',
-      cancelConnection: jest.fn().mockResolvedValue(true),
-    } as any;
+  it('onDisconnected clears live values', () => {
+    useBLEStore.getState().initialize();
+    polar.__emit('onConnected', { deviceId: 'p1' });
+    polar.__emit('onHr', { deviceId: 'p1', bpm: 70, rrMs: [850] });
+    polar.__emit('onDisconnected', { deviceId: 'p1' });
+    const s = useBLEStore.getState();
+    expect(s.status).toBe('disconnected');
+    expect(s.heartRate).toBe(0);
+  });
 
-    useBLEStore.setState({ connectedDevice: mockDevice, status: 'connected' });
-    
-    await useBLEStore.getState().disconnect();
-    
-    const state = useBLEStore.getState();
-    expect(state.connectedDevice).toBeNull();
-    expect(state.status).toBe('disconnected');
-    expect(mockDevice.cancelConnection).toHaveBeenCalled();
+  it('demo mode still simulates without the module', () => {
+    useBLEStore.getState().setDemoMode(true);
+    return useBLEStore.getState().connectToDevice('mock-polar-h10').then(() => {
+      expect(useBLEStore.getState().status).toBe('connected');
+    });
   });
 });

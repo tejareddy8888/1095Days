@@ -4,7 +4,7 @@ import type {
 } from './src/PolarSensor.types';
 
 const Native = requireNativeModule('PolarSensor');
-const emitter = new EventEmitter(Native);
+const emitter = new EventEmitter<PolarSensorEvents>(Native as any);
 
 export function startScan(): void { Native.startScan(); }
 export function stopScan(): void { Native.stopScan(); }
@@ -20,7 +20,7 @@ export function getBatteryLevel(deviceId: string): Promise<number> { return Nati
 export function addListener<K extends keyof PolarSensorEvents>(
   event: K, listener: PolarSensorEvents[K],
 ) {
-  return emitter.addListener(event as string, listener as (...args: any[]) => void);
+  return emitter.addListener(event as any, listener as (...args: any[]) => void);
 }
 
 export type { PolarDevice, HrSample, AccBatch, PolarSensorEvents };
