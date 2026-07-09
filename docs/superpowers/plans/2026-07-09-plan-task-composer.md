@@ -1,0 +1,136 @@
+# Plan Tab Task Composer — 2026-07-09
+
+## Goal
+
+The Plan tab's `+` button must open a **task composer screen** (full-height modal sheet) where the user creates a real, named task:
+
+1. `+` → composer opens
+2. Title input
+3. Date + start time + duration (end time derived and displayed)
+4. Reminder choice
+5. Goal tagging
+6. Context preview: the selected time window plus the free/busy time immediately before and after it on that day's timeline
+7. Full-day tasks (presets: Vacation, Support Family or Friend, Party) that skip the time fields
+
+On save: a Task is created in `taskStore`; timed tasks also get a linked TimeBlock on the timeline (`taskIds: [taskId]`) so they render in the Plan day view. Full-day tasks appear in a strip above the timeline.
+
+This replaces the FAB→BlockEditorSheet flow (BlockEditorSheet stays for long-press editing of existing blocks).
+
+## Global Constraints
+
+- **Styling:** only tokens from `constants/theme.ts` (`colors`, `spacing`, `textStyles`, `borderRadius`, `typography`). No hardcoded hex. Follow the modal-sheet pattern of `components/tasks/TaskDetailSheet.tsx` / `components/timeline/BlockEditorSheet.tsx` (overlay + bottom sheet, `KeyboardAvoidingView` with `behavior: Platform.OS === 'ios' ? 'padding' : undefined`).
+- **IDs:** stores already generate them (`generateId('tsk')`, `generateId('blk')`) — do not generate IDs in components.
+- **State:** all business logic through existing Zustand stores: `useTaskStore.createTask`, `useTimelineStore.createBlock`, `useGoalStore`. Do not bypass stores or write to AsyncStorage directly.
+- **Types:** `Task` lives in `types/index.ts` (~line 307). `TimeBlock`/`BlockType` same file (~line 343). `Task.reminderAt` is epoch ms; `scheduleTaskReminder` fires automatically from `taskStore.createTask` when `reminderAt` is set.
+- **Dates:** use `toLocalDateKey` from `utils/date.ts` for `'YYYY-MM-DD'` keys.
+- **No new dependencies.** No date-picker libs — use stepper/chip UIs like BlockEditorSheet.
+- **Tests:** ts-jest, Node env; component tests follow `components/tasks/__tests__/tasks.test.tsx` (react-test-renderer with `jest-setup.ts` mocks). Never mock the stores under test — use real store instances.
+- **Quality gate per task:** `npm run typecheck` (0 errors), `npm run lint` (0 errors; ~230 pre-existing warnings acceptable), `npx jest` relevant suites green.
+- **Commit only files your task touches.** The working tree has unrelated dirty files (`app.json`, `package.json`, `package-lock.json`, `modules/polar-sensor/ios/PolarSensorModule.swift`) — never `git add -A`.
+
+## Task 1: Task type extension + TaskComposerSheet component
+
+**Files:**
+- `types/index.ts` — add `allDay?: boolean | null;` to `Task`.
+- NEW `components/tasks/TaskComposerSheet.tsx`
+- NEW `components/tasks/__tests__/taskComposer.test.tsx`
+
+**Component spec — `TaskComposerSheet`:**
+
+```ts
+interface Props {
+  visible: boolean;
+  date: string;                 // 'YYYY-MM-DD' — the Plan tab's selected day
+  initialStartMin?: number;     // prefill start (default: next full hour)
+  onClose: () => void;
+  onSaved?: (result: { taskId: string; blockId?: string; startMin?: number; allDay: boolean }) => void;
+}
+```
+
+UI (top to bottom inside a bottom sheet, scrollable):
+1. Sheet handle + title "New Task".
+2. **Title** `TextInput`, placeholder "What will you do?", autoFocus, maxLength 80.
+3. **Full-day toggle row**: label "Full-day" + `Switch`. When ON, hide start-time/duration/context-preview rows and show a **preset chips row**: `Vacation`, `Support Family or Friend`, `Party` — tapping a chip sets the title to the preset text (user can still edit).
+4. **Date row**: label "Date" + value showing the sheet's working date (formatted `Wed, Jul 9`) with `‹`/`›` steppers to shift ±1 day starting from the `date` prop.
+5. **Starts row** (hidden when full-day): `‹ HH:MM ›` stepper in 15-min increments (pattern from BlockEditorSheet), clamped to [0, 23:45].
+6. **Duration row** (hidden when full-day): chips `15m 30m 45m 1h 1h30 2h` (minutes: 15/30/45/60/90/120), default 60. Below the row show derived summary: `13:00 – 14:00 (1h)`.
+7. **Context preview** (hidden when full-day): using `useTimelineStore` blocks for the working date, compute the free window around the chosen slot: the gap between the end of the previous block (or 00:00) and the start of the next block (or 24:00). Render one line, e.g. `Free 11:30 – 15:00` in `textStyles.bodySmall`; if the chosen window overlaps an existing block, instead render `Overlaps "<block label>"` in `colors.warning`. This satisfies requirement 6 (show selected time plus surrounding slack).
+8. **Reminder row**: chips `None / At start / 15m before / 1h before` (default None). For full-day tasks: `None / Morning (9:00)`. Compute `reminderAt` as epoch ms from working date + start time minus the offset (9:00 for full-day Morning).
+9. **Goal row**: horizontal chips `None` + active goals from `useGoalStore` (`status === 'active'`), exactly like TaskDetailSheet's goal chips.
+10. **CTA pill** "Add Task" (disabled until title non-empty), styled like BlockEditorSheet's CTA.
+
+Save logic:
+- Always: `createTask({ title, goalId, scheduledDate: workingDate, reminderAt, estimateMin: allDay ? null : duration, allDay })`.
+- Timed only: `createBlock(workingDate, startMin, min(1440, startMin + duration), title, 'shallow')` then `updateBlock(blockId, { taskIds: [taskId] })` — OR create then update; both store methods exist. (No `createBlock` overload takes taskIds.)
+- Call `onSaved({ taskId, blockId, startMin, allDay })`, then `onClose()`.
+- Time-math helpers (`formatTime`, free-window computation) must be pure functions exported from the component file (or a small `utils/timeWindow.ts`) so tests can hit them directly.
+
+**Tests (`taskComposer.test.tsx`):**
+- Free-window computation: empty day → `0..1440`; blocks `[540–600, 720–780]` with slot 630 → window `600..720`; overlap detection when slot intersects a block.
+- Reminder math: date `2026-07-10`, start 13:00, "15m before" → epoch of 12:45 local.
+- Render test: renders when `visible`, CTA disabled with empty title, save path creates task + linked block in real stores (assert `useTaskStore.getState().tasks` and `useTimelineStore.getState().blocks`, and block.taskIds contains the task id).
+
+## Task 2: Wire composer into Plan tab
+
+**Files:**
+- `app/(tabs)/plan.tsx`
+
+Spec:
+- Lazy-load `TaskComposerSheet` like the other plan components.
+- FAB `+` → open `TaskComposerSheet` with `date={dateKey}`, `initialStartMin` = next full hour (`(new Date().getHours() + 1) * 60`, clamp ≤ 1380).
+- Timeline empty-slot tap (`onSlotPress(minute)`) → open composer prefilled with that minute (instead of BlockEditorSheet).
+- Long-press block → keep existing BlockEditorSheet edit flow unchanged.
+- `onSaved`: if timed, `setFocusMinute(startMin)` and `scrollRef.current?.scrollToEnd({ animated: true })` (existing pattern).
+- Remove now-unused create-mode plumbing of BlockEditorSheet (`openEditorForNew`) but keep edit mode.
+- Verify: `npm run typecheck`, `npm run lint`, full `npx jest` still green.
+
+## Task 3: Full-day strip on Plan tab
+
+**Files:**
+- NEW `components/timeline/FullDayStrip.tsx`
+- `app/(tabs)/plan.tsx` (render it between the date nav and ProtocolApplier)
+- NEW or extend test: `components/timeline/__tests__/fullDayStrip.test.tsx`
+
+Spec:
+- `FullDayStrip({ date })`: from `useTaskStore`, select tasks where `scheduledDate === date && allDay && status !== 'dropped'`. Render null when empty.
+- Header label "Full-day" (`textStyles.label`), then horizontal chip row: each chip shows a `sunny-outline` Ionicon + task title; `done` tasks render with strikethrough + `colors.textTertiary`.
+- Tap chip → `completeTask(id)` if todo; a11y role button with label `"Mark <title> done"`.
+- Style: match UnscheduledStrip (no extra horizontal padding — parent pads).
+- Test: renders only matching tasks; tap marks done (assert store state).
+
+## Task 4: Notes on create
+
+**Files:** `components/tasks/TaskComposerSheet.tsx`, test extension.
+
+- Add a **Notes** multiline `TextInput` (pattern: TaskDetailSheet's notes field) between the Goal row and the CTA. Saved via `createTask({ ..., notes })`. Collapsed to a single "Add notes" row until tapped (progressive disclosure).
+
+## Task 5: Recurrence
+
+**Files:** `types/index.ts`, `stores/taskStore.ts`, `components/tasks/TaskComposerSheet.tsx`, test `stores/__tests__/taskStore.repeat.test.ts`.
+
+- `Task.repeat?: 'daily' | 'weekly' | 'monthly' | null`.
+- Composer: **Repeat** chips row `None / Daily / Weekly / Monthly` (default None).
+- Materialization rule (keep it dumb): when `completeTask` runs on a task with `repeat`, create the next occurrence — same fields, `scheduledDate` advanced by the rule, status `todo`, no linked block (user places it). No infinite pre-generation, no RRULE.
+- Tests: complete daily task on 2026-07-09 → new todo task dated 2026-07-10; weekly → +7d; monthly → same day next month (clamp month-end); non-repeating spawns nothing.
+
+## Task 6: Drag-to-place unscheduled chips
+
+**Files:** `components/timeline/UnscheduledStrip.tsx`, `components/timeline/TimeBlockTimeline.tsx`, `app/(tabs)/plan.tsx`.
+
+- Long-press an unscheduled chip → drag (react-native-gesture-handler, already a dependency) with a floating ghost chip; drop onto the timeline creates a 60-min block at the drop hour with `taskIds: [task.id]`, title = task title, type `'shallow'`.
+- Existing tap-to-place flow stays (drag is additive, not a replacement).
+- Drop outside timeline = cancel (spring back). Use a movement threshold before drag starts (avoid accidental drags while scrolling the strip).
+- Manual verification steps in report (gesture code; unit-test the drop-position→minute math only).
+
+## Task 7: Calendar event ghosts
+
+**Files:** `utils/deviceCalendar.ts` (new), `components/timeline/TimeBlockTimeline.tsx`, `app.json` (permission strings), test for the mapping function.
+
+- Dependency: `expo-calendar` (approved exception to the no-new-deps rule — required for OS calendar read).
+- `getDayEvents(date): Promise<{ title, startMin, endMin }[]>` — read-only, permission requested lazily on first Plan-tab visit; denial = feature silently off (no nagging).
+- Timeline renders ghost blocks: dashed border, `colors.textTertiary` label, 📅 prefix, non-interactive, behind real blocks.
+- Test: event→minute mapping incl. cross-midnight clamping; permission-denied path returns [].
+
+## Out of scope
+
+- Android-specific reminder channels, RRULE-grade recurrence (custom intervals, end dates), calendar write-back, drag-to-resize blocks.
