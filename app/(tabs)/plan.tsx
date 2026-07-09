@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useCallback, useRef } from 'react';
+import React, { Suspense, useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -96,6 +96,12 @@ export default function PlanScreen() {
   });
 
   const isToday = dateKey === toLocalDateKey(new Date());
+
+  const generateRecurringTasks = useTaskStore(s => s.generateRecurringTasks);
+
+  useEffect(() => {
+    generateRecurringTasks(dateKey);
+  }, [dateKey, generateRecurringTasks]);
 
   // ── Handlers ──────────────────────────────────────────────
 
