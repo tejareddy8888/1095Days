@@ -35,6 +35,11 @@ const TimeBlockTimeline = React.lazy(() =>
     default: m.TimeBlockTimeline,
   })),
 );
+const TaskComposerSheet = React.lazy(() =>
+  import('@/components/tasks/TaskComposerSheet').then((m) => ({
+    default: m.TaskComposerSheet,
+  })),
+);
 
 /**
  * Plan tab — full day planner with date navigation, protocol applier,
@@ -43,9 +48,16 @@ const TimeBlockTimeline = React.lazy(() =>
 export default function PlanScreen() {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [focusMinute, setFocusMinute] = useState<number | null>(null);
+  
+  // Block Editor state (for editing existing blocks)
   const [editorVisible, setEditorVisible] = useState(false);
   const [editorStartMin, setEditorStartMin] = useState(0);
   const [editingBlock, setEditingBlock] = useState<TimeBlock | null>(null);
+
+  // Task Composer state (for new tasks/blocks)
+  const [composerVisible, setComposerVisible] = useState(false);
+  const [composerStartMin, setComposerStartMin] = useState(0);
+
   const scrollRef = useRef<ScrollView>(null);
 
   const dateKey = toLocalDateKey(selectedDate);
@@ -80,30 +92,45 @@ export default function PlanScreen() {
 
   const isToday = dateKey === toLocalDateKey(new Date());
 
-  // ── Block editor ──────────────────────────────────────────────
-  const openEditorForNew = useCallback((startMin: number) => {
-    setEditingBlock(null);
-    setEditorStartMin(startMin);
-    setEditorVisible(true);
+  // ── Handlers ──────────────────────────────────────────────
+
+  // Timeline empty-slot tap
+  const handleSlotPress = useCallback((minute: number) => {
+    setComposerStartMin(minute);
+    setComposerVisible(true);
   }, []);
 
-  // FAB → new block starting at the current hour.
+  // FAB → new block starting at the next full hour
   const handleAddBlock = useCallback(() => {
-    openEditorForNew(new Date().getHours() * 60);
-  }, [openEditorForNew]);
+    let nextHourMin = (new Date().getHours() + 1) * 60;
+    if (nextHourMin > 1380) nextHourMin = 1380;
+    setComposerStartMin(nextHourMin);
+    setComposerVisible(true);
+  }, []);
 
-  // Long-press a block → edit it.
+  // Long-press a block → edit it
   const handleBlockLongPress = useCallback((block: TimeBlock) => {
     setEditingBlock(block);
     setEditorStartMin(block.startMin);
     setEditorVisible(true);
   }, []);
 
-  // After save, bring the timeline on screen and scroll to the block.
-  const handleSaved = useCallback((startMin: number) => {
+  // After saving an existing block edit
+  const handleBlockSaved = useCallback((startMin: number) => {
     setFocusMinute(startMin);
     scrollRef.current?.scrollToEnd({ animated: true });
   }, []);
+
+  // After saving a new task from composer
+  const handleComposerSaved = useCallback(
+    (result: { startMin?: number; allDay: boolean }) => {
+      if (!result.allDay && result.startMin !== undefined) {
+        setFocusMinute(result.startMin);
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }
+    },
+    []
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -172,7 +199,7 @@ export default function PlanScreen() {
           <TimeBlockTimeline
             date={dateKey}
             focusMinute={focusMinute}
-            onSlotPress={openEditorForNew}
+            onSlotPress={handleSlotPress}
             onBlockLongPress={handleBlockLongPress}
           />
         </Suspense>
@@ -188,15 +215,26 @@ export default function PlanScreen() {
         <Ionicons name="add" size={28} color={colors.textInverse} />
       </Pressable>
 
-      {/* ─── Block editor sheet ───────────────────────────────────── */}
+      {/* ─── Block editor sheet (Edit mode only) ──────────────────── */}
       <BlockEditorSheet
         visible={editorVisible}
         date={dateKey}
         initialStartMin={editorStartMin}
         block={editingBlock}
         onClose={() => setEditorVisible(false)}
-        onSaved={handleSaved}
+        onSaved={handleBlockSaved}
       />
+
+      {/* ─── Task Composer sheet (Create mode) ────────────────────── */}
+      <Suspense fallback={null}>
+        <TaskComposerSheet
+          visible={composerVisible}
+          date={dateKey}
+          initialStartMin={composerStartMin}
+          onClose={() => setComposerVisible(false)}
+          onSaved={handleComposerSaved}
+        />
+      </Suspense>
     </SafeAreaView>
   );
 }
