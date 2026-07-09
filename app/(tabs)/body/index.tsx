@@ -257,6 +257,13 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        <Pressable style={[styles.bodyNavPill, styles.sleepNavPill]} onPress={() => router.push('/sleep')}>
+          <View style={styles.sleepRow}>
+            <Ionicons name="moon-outline" size={16} color={colors.textSecondary} />
+            <Text style={styles.bodyNavLabel}>Sleep & Recovery</Text>
+          </View>
+        </Pressable>
+
         <View style={styles.weightSection}>
           <View style={styles.sectionHeader}>
             <Pressable onPress={() => router.push('/weight-history')} style={styles.weightHeaderLeft}>
@@ -571,5 +578,13 @@ const styles = StyleSheet.create({
   bodyNavLabel: {
     ...textStyles.buttonSmall,
     color: colors.textPrimary,
+  },
+  sleepNavPill: {
+    marginTop: spacing.md,
+  },
+  sleepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
 });

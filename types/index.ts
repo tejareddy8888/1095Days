@@ -3,6 +3,8 @@
  * These types are used across all features.
  */
 
+import type { NightlyRecovery } from '@/utils/recovery';
+
 // ─── Exercise Types ────────────────────────────────────────────────
 
 export type ExerciseCategory =
@@ -394,6 +396,30 @@ export interface JournalEntry {
   promptId?: string;         // JournalPrompt.id shown when writing, if any
   body: string;
   resistance: ResistanceTag;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ── Sleep & Recovery (Phase 21 data model / 22 UI / 23 staging) ────────────
+// Live overnight BLE capture (Phase 19 native module) is out of scope here —
+// this models a night from any RR source (dev import now, live capture later).
+
+export type SleepStageType = 'wake' | 'nrem' | 'rem';
+
+export interface SleepStage {
+  startMs: number;
+  endMs: number;
+  stage: SleepStageType;
+}
+
+export interface SleepSession {
+  id: string;               // sl_…
+  startedAt: number;         // epoch ms
+  endedAt: number;           // epoch ms
+  rrIntervals: number[];     // raw RR series (ms) for the whole night
+  recovery: NightlyRecovery; // Phase 20 engine output over the recovery window
+  stages: SleepStage[];      // Phase 23 coarse wake/NREM/REM staging
+  sleepScore: number;        // 0..100, experimental
   createdAt: number;
   updatedAt: number;
 }
