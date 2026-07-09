@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Platform, PermissionsAndroid } from 'react-native';
 import * as Polar from '@/modules/polar-sensor';
 import type { PolarDevice } from '@/modules/polar-sensor';
 
@@ -79,7 +79,7 @@ export const useBLEStore = create<BLEState>()(
         try {
           const level = await Polar.getBatteryLevel(deviceId);
           if (level > 0) set({ batteryLevel: level });
-        } catch { /* battery arrives via onBattery too */ }
+        } catch (e) { console.warn('Battery fetch error:', e); /* battery arrives via onBattery too */ }
       },
 
       initialize: () => {
@@ -111,6 +111,7 @@ export const useBLEStore = create<BLEState>()(
         });
         Polar.addListener('onBattery', ({ level }) => set({ batteryLevel: level }));
 
+        // TODO: Implement native Bluetooth state listener
         set({ bluetoothState: 'PoweredOn' });
         get().autoConnect();
       },
@@ -141,6 +142,27 @@ export const useBLEStore = create<BLEState>()(
       startScan: async () => {
         const { isScanning, isDemoMode } = get();
         if (isScanning) return;
+
+        if (Platform.OS === 'android') {
+          try {
+            const granted = await PermissionsAndroid.requestMultiple([
+              PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+              PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+              PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+            ]);
+            const allGranted = Object.values(granted).every(
+              (val) => val === PermissionsAndroid.RESULTS.GRANTED
+            );
+            if (!allGranted) {
+              set({ error: 'Bluetooth permissions denied' });
+              return;
+            }
+          } catch (err) {
+            console.warn('Permission request error:', err);
+            return;
+          }
+        }
+
         if (isDemoMode) {
           set({ isScanning: true, discoveredDevices: [], status: 'scanning', error: null });
           setTimeout(() => {
@@ -188,7 +210,7 @@ export const useBLEStore = create<BLEState>()(
           return;
         }
         if (connectedDevice) {
-          try { await Polar.stopStreams(connectedDevice.id); await Polar.disconnect(connectedDevice.id); } catch { /* noop */ }
+          try { await Polar.stopStreams(connectedDevice.id); await Polar.disconnect(connectedDevice.id); } catch (e) { console.warn('Disconnect error:', e); }
           set({ connectedDevice: null, status: 'disconnected', heartRate: 0, rrIntervals: [] });
         }
       },
