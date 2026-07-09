@@ -4,7 +4,7 @@
  * supply store data.
  */
 import { toLocalDateKey } from '@/utils/date';
-import type { DeepWorkSession, Goal } from '@/types';
+import type { DeepWorkSession, Goal, Task } from '@/types';
 
 /** Parse a 'YYYY-MM-DD' key back into a local Date (midnight) — inverse of toLocalDateKey. */
 function parseDateKey(key: string): Date {
@@ -96,4 +96,35 @@ export function activeDayKeys(items: { date?: number; endedAt?: number }[]): str
     if (ts !== undefined) keys.add(toLocalDateKey(new Date(ts)));
   }
   return Array.from(keys);
+}
+
+/** 
+ * Returns the date keys for 'Dokodo Days' — days where at least 1 task was 
+ * completed and 0 tasks were left incomplete (pending).
+ */
+export function dokodoDayKeys(tasks: Task[]): string[] {
+  const statsByDay: Record<string, { done: number; pending: number }> = {};
+  
+  for (const t of tasks) {
+    if (!t.scheduledDate) continue;
+    
+    if (!statsByDay[t.scheduledDate]) {
+      statsByDay[t.scheduledDate] = { done: 0, pending: 0 };
+    }
+    
+    if (t.status === 'done') {
+      statsByDay[t.scheduledDate].done++;
+    } else if (t.status !== 'dropped') {
+      statsByDay[t.scheduledDate].pending++;
+    }
+  }
+  
+  const dokodoKeys: string[] = [];
+  for (const [dateKey, stats] of Object.entries(statsByDay)) {
+    if (stats.done > 0 && stats.pending === 0) {
+      dokodoKeys.push(dateKey);
+    }
+  }
+  
+  return dokodoKeys;
 }

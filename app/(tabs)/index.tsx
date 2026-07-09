@@ -24,7 +24,8 @@ import { useDeepWorkStore } from '@/stores/deepWorkStore';
 import { useGoalStore } from '@/stores/goalStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { useIdentityStore } from '@/stores/identityStore';
-import { deepWorkHours, goalCompletionRate } from '@/utils/metrics';
+import { useTaskStore } from '@/stores/taskStore';
+import { deepWorkHours, goalCompletionRate, dokodoDayKeys, currentStreak } from '@/utils/metrics';
 import { horizonDayIndex, preceptForDay } from '@/utils/horizon';
 
 const GlobalCaptureBar = React.lazy(() => import('@/components/tasks/GlobalCaptureBar').then(m => ({ default: m.GlobalCaptureBar })));
@@ -59,7 +60,9 @@ export default function TodayScreen() {
   const northStar = useIdentityStore((s) => s.northStar);
   const online = useSyncStore((s) => s.online);
   const pendingCount = useSyncStore((s) => s.outbox.length);
-  const hydrated = settingsHydrated && deepWorkHydrated && goalsHydrated && identityHydrated;
+  const tasks = useTaskStore((s) => s.tasks);
+  const tasksHydrated = useTaskStore((s) => s.hydrated);
+  const hydrated = settingsHydrated && deepWorkHydrated && goalsHydrated && identityHydrated && tasksHydrated;
 
   const dayIndex = northStar ? horizonDayIndex(northStar.horizonStartDate) : 0;
   const precept = preceptForDay(northStar?.codeOfConduct ?? [], dayIndex, PRECEPTS);
@@ -72,6 +75,9 @@ export default function TodayScreen() {
   startOfToday.setHours(0, 0, 0, 0);
   const todayDeepWorkHours = deepWorkHours(deepWorkHistory, startOfToday.getTime());
   const goalRate = Math.round(goalCompletionRate(goals));
+  
+  const dokodoKeys = dokodoDayKeys(tasks);
+  const dokodoStreak = currentStreak(dokodoKeys, toLocalDateKey(startOfToday));
 
   const syncLabel = !online
     ? `Offline · ${pendingCount} pending`
@@ -112,6 +118,9 @@ export default function TodayScreen() {
           </View>
           <View style={styles.statCol}>
             <StatTile label="Goals" value={`${goalRate}%`} framed style={styles.statTile} />
+          </View>
+          <View style={styles.statCol}>
+            <StatTile label="Streak" value={`${dokodoStreak}d`} framed style={styles.statTile} />
           </View>
         </View>
 

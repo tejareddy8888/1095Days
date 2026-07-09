@@ -1,36 +1,102 @@
 import ExpoModulesCore
+import PolarBleSdk
+import RxSwift
+import CoreBluetooth
 
 public class PolarSensorModule: Module {
-  // Each module class must implement the definition function. The definition consists of components
-  // that describes the module's functionality and behavior.
-  // See https://docs.expo.dev/modules/module-api for more details about available components.
+  private var api: PolarBleApi!
+  private var disposables: [String: Disposable] = [:]
+  private var searchDisposable: Disposable?
+
   public func definition() -> ModuleDefinition {
-    // Sets the name of the module that JavaScript code will use to refer to the module. Takes a string as an argument.
-    // Can be inferred from module's class name, but it's recommended to set it explicitly for clarity.
-    // The module will be accessible from `requireNativeModule('PolarSensor')` in JavaScript.
     Name("PolarSensor")
 
-    // Defines constant property on the module.
-    Constant("PI") {
-      Double.pi
+    Events("onDeviceFound", "onConnected", "onDisconnected", "onHr", "onAcc", "onBattery")
+
+    OnCreate {
+      // Enable BLE state restoration so the H10 survives an OS background kill,
+      // matching the old ble-plx `FitnessTrackerRestorationId` behavior.
+      self.api = PolarBleApiDefaultImpl.polarImplementation(
+        DispatchQueue.main,
+        features: [.feature_hr, .feature_battery_info,
+                   .feature_polar_online_streaming, .feature_device_info]
+      )
+      self.api.polarBackgroundEntersLowPowerMode = false
+      self.api.observer = self
+      self.api.deviceInfoObserver = self
     }
 
-    // Defines event names that the module can send to JavaScript.
-    Events("onChange")
-
-    // Defines a JavaScript synchronous function that runs the native code on the JavaScript thread.
-    Function("hello") {
-      return "Hello world! 👋"
+    Function("startScan") {
+      self.searchDisposable?.dispose()
+      self.searchDisposable = self.api.searchForDevice()
+        .observe(on: MainScheduler.instance)
+        .subscribe(onNext: { info in
+          self.sendEvent("onDeviceFound", ["id": info.deviceId, "name": info.name])
+        })
     }
 
-    // Defines a JavaScript function that always returns a Promise and whose native code
-    // is by default dispatched on the different thread than the JavaScript runtime runs on.
-    AsyncFunction("setValueAsync") { (value: String) in
-      // Send an event to JavaScript.
-      self.sendEvent("onChange", [
-        "value": value
-      ])
+    Function("stopScan") {
+      self.searchDisposable?.dispose()
+      self.searchDisposable = nil
     }
 
+    AsyncFunction("connect") { (deviceId: String, promise: Promise) in
+      do { try self.api.connectToDevice(deviceId); promise.resolve(nil) }
+      catch { promise.reject("connect_failed", error.localizedDescription) }
+    }
+
+    AsyncFunction("disconnect") { (deviceId: String, promise: Promise) in
+      do { try self.api.disconnectFromDevice(deviceId); promise.resolve(nil) }
+      catch { promise.reject("disconnect_failed", error.localizedDescription) }
+    }
+
+    AsyncFunction("startHrStream") { (deviceId: String, promise: Promise) in
+      self.disposables["hr_\(deviceId)"] = self.api.startHrStreaming(deviceId)
+        .observe(on: MainScheduler.instance)
+        .subscribe(onNext: { data in
+          if let sample = data.first {
+            self.sendEvent("onHr", [
+              "deviceId": deviceId,
+              "bpm": sample.hr,
+              "rrMs": sample.rrsMs,   // RR intervals already in ms
+            ])
+          }
+        })
+      promise.resolve(nil)
+    }
+
+    AsyncFunction("stopStreams") { (deviceId: String, promise: Promise) in
+      self.disposables["hr_\(deviceId)"]?.dispose()
+      self.disposables["acc_\(deviceId)"]?.dispose()
+      promise.resolve(nil)
+    }
+
+    AsyncFunction("getBatteryLevel") { (deviceId: String, promise: Promise) in
+      // Battery arrives via the deviceInfoObserver callback; last value is cached.
+      promise.resolve(self.lastBattery[deviceId] ?? 0)
+    }
+
+    // startAccStream is added in Task 4.
   }
+
+  fileprivate var lastBattery: [String: Int] = [:]
+}
+
+// MARK: - Connection + device info observers
+extension PolarSensorModule: PolarBleApiObserver {
+  public func deviceConnecting(_ info: PolarDeviceInfo) {}
+  public func deviceConnected(_ info: PolarDeviceInfo) {
+    sendEvent("onConnected", ["deviceId": info.deviceId])
+  }
+  public func deviceDisconnected(_ info: PolarDeviceInfo, pairingError: Bool) {
+    sendEvent("onDisconnected", ["deviceId": info.deviceId])
+  }
+}
+
+extension PolarSensorModule: PolarBleApiDeviceInfoObserver {
+  public func batteryLevelReceived(_ id: String, batteryLevel: UInt) {
+    lastBattery[id] = Int(batteryLevel)
+    sendEvent("onBattery", ["deviceId": id, "level": Int(batteryLevel)])
+  }
+  public func disInformationReceived(_ id: String, uuid: CBUUID, value: String) {}
 }
