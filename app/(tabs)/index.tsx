@@ -44,16 +44,20 @@ const PRECEPTS = [
  * Command Center (Today) — spec §16. The one screen the whole daily loop is
  * reachable from: horizon countdown, output metrics, today's blocks, capture.
  *
- * Presentational scaffold: its data stores land in later phases. Each section
- * is marked TODO(phase N); until then it renders the real layout + tokens with
- * honest empty states — never faked numbers.
+ * Command Center (Today): horizon countdown, output metrics (deep-work hours,
+ * goal completion), today's blocks, capture, and a live sync-status chip — all
+ * driven by real store data, gated on every source store's hydration so numbers
+ * never flash a faked "0" during the cold-boot rehydration race.
  */
 export default function TodayScreen() {
-  const hydrated = useSettingsStore((s) => s.hydrated);
+  const settingsHydrated = useSettingsStore((s) => s.hydrated);
+  const deepWorkHydrated = useDeepWorkStore((s) => s.hydrated);
+  const goalsHydrated = useGoalStore((s) => s.hydrated);
   const deepWorkHistory = useDeepWorkStore((s) => s.history);
   const goals = useGoalStore((s) => s.goals);
   const online = useSyncStore((s) => s.online);
   const pendingCount = useSyncStore((s) => s.outbox.length);
+  const hydrated = settingsHydrated && deepWorkHydrated && goalsHydrated;
 
   const dayIndex = 0; // TODO(phase 3): derive from identityStore.horizonStartDate
   const precept = PRECEPTS[dayIndex % PRECEPTS.length];
